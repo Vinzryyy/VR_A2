@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Curse of Pharaoh</title>
+<meta name="description" content="Five puzzles, one broken seal, one way out. A first-person escape from a pharaoh's tomb.">
+<style>
+@font-face { font-family: Archivo; src: url(Archivo-Bold.ttf); font-weight: 700; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #0c0704; overflow: hidden; }
+#game { display: block; width: 100%; height: 100%; outline: none; }
+#cover { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center;
+  color: #ffe2a3; font: 700 17px/1.5 Archivo, sans-serif; background: radial-gradient(60% 90% at 50% 0, #4a2b10, #0c0704 75%); transition: opacity .8s; }
+#cover.done { opacity: 0; pointer-events: none; }
+h1 { font-size: clamp(38px, 8vw, 84px); line-height: .95; text-wrap: balance; }
+#track { width: min(420px, 80vw); height: 6px; background: #3b2411; border-radius: 3px; overflow: hidden; }
+#bar { width: 0; height: 100%; background: #e8b23f; }
+#note { max-width: 46ch; color: #d9b98a; }
+#credit { max-width: 46ch; font-size: 14px; color: #b8986a; }
+#credit a { color: #ffe2a3; }
+button { padding: 12px 26px; border: 0; border-radius: 4px; background: #e8b23f; color: #201204; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="-1"></canvas>
+<div id="cover">
+  <h1>The Curse of Pharaoh</h1>
+  <div id="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
+  <p id="note" role="status">Opening the tomb. The first visit takes a moment.</p>
+  <p id="credit">A modern remake of one room from a VR escape game made by a student team. <a href="https://github.com/4n70n1u5k3v1n/VR_A2">See the original</a></p>
+  <button id="anyway" hidden>Load it anyway</button>
+</div>
+<script src="Build/5c8fb12a5f1052aeff4d7ac617baa093.loader.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const canvas = el('game');
+const config = {
+  arguments: [],
+  dataUrl: 'Build/e0fc487c440b956051cc581136ca483b.data.unityweb',
+  frameworkUrl: 'Build/80a915c32d529b1a68db596e54b3024a.framework.js.unityweb',
+  codeUrl: 'Build/5be1d15568225c6cacb4961e4dac6b73.wasm.unityweb',
+  streamingAssetsUrl: 'StreamingAssets',
+  companyName: "Vinzryyy",
+  productName: "The Curse of Pharaoh",
+  productVersion: "0.1.0",
+  // Sharp enough on a laptop without drawing four times the pixels.
+  devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
+  // A browser may refuse the mouse, for example right after Esc. The next click asks again, so this is no error.
+  errorHandler: message => /pointer ?lock|exited the lock/i.test(message),
+  showBanner: (message, type) => { if (type === 'error') fail(message); }
+};
+function fail(message) {
+  console.error(message);
+  el('cover').classList.remove('done');
+  el('track').hidden = true;
+  el('note').textContent = 'The game could not start in this browser. Try the latest Chrome, Edge or Firefox on a laptop or PC.';
+}
+function load() {
+  el('anyway').hidden = true;
+  el('track').hidden = false;
+  createUnityInstance(canvas, config, p => {
+    el('bar').style.width = 100 * p + '%';
+    el('track').setAttribute('aria-valuenow', Math.round(100 * p));
+  }).then(game => { window.tomb = game; el('cover').classList.add('done'); canvas.focus(); }).catch(fail);
+}
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
+  el('track').hidden = true;
+  el('anyway').hidden = false;
+  el('note').textContent = 'This game needs a keyboard and a mouse. Please open this page on a laptop or PC.';
+  el('anyway').onclick = load;
+} else load();
+</script>
+</body>
+</html>
