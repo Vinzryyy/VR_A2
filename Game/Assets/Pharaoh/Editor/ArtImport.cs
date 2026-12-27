@@ -8,7 +8,7 @@ namespace Pharaoh.EditorTools
         private bool IsOurs => assetPath.StartsWith(AssetKit.Root + "Art/");
 
         // Raise this when a rule below changes, so Unity imports everything again.
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         private void OnPreprocessModel()
         {
@@ -26,6 +26,13 @@ namespace Pharaoh.EditorTools
             if (!IsOurs) return;
             var importer = (TextureImporter)assetImporter;
             importer.anisoLevel = 8;
+            // Smaller downloads for the browser. Colours keep their size, bumps do not need it.
+            TextureImporterPlatformSettings web = importer.GetPlatformTextureSettings("WebGL");
+            web.overridden = true;
+            web.maxTextureSize = assetPath.EndsWith("_albedo.png") ? 2048 : 1024;
+            web.format = TextureImporterFormat.Automatic;
+            web.textureCompression = TextureImporterCompression.Compressed;
+            importer.SetPlatformTextureSettings(web);
             if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
             else if (!assetPath.EndsWith("_albedo.png")) importer.sRGBTexture = false;
         }

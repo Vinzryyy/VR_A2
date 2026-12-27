@@ -232,16 +232,63 @@ namespace Pharaoh.Tests
         public void HelpIsOfferedAfterAWhileOrThreeMistakes()
         {
             var watch = new StuckWatch();
-            Assert.IsFalse(watch.Tick(StuckWatch.Patience - 1f));
+            Assert.IsFalse(watch.Tick(StuckWatch.DefaultPatience - 1f));
             watch.Progress();
             Assert.IsFalse(watch.Tick(2f));
-            Assert.IsTrue(watch.Tick(StuckWatch.Patience));
+            Assert.IsTrue(watch.Tick(StuckWatch.DefaultPatience));
             watch.Mistake();
             watch.Mistake();
             Assert.IsFalse(watch.Tick(0f));
             watch.Mistake();
             Assert.IsTrue(watch.Tick(0f));
             Assert.IsFalse(watch.Tick(0f));
+        }
+
+        [Test]
+        public void OnEasyAMistakeKeepsWhatWasRight()
+        {
+            LevelRules easy = LevelRules.For(Level.Easy), normal = LevelRules.For(Level.Normal);
+            Assert.IsTrue(easy.KeepsProgress);
+            Assert.IsFalse(normal.KeepsProgress);
+
+            var flames = new FlamePuzzle { KeepsProgress = true };
+            flames.Light(FlamePuzzle.Order[0]);
+            Assert.AreEqual(Outcome.Wrong, flames.Light(FlamePuzzle.Order[3]));
+            Assert.AreEqual(1, flames.Lit);
+
+            var path = new PathPuzzle { KeepsProgress = true };
+            path.Step(0, Array.IndexOf(PathPuzzle.Tiles[0], PathPuzzle.Order[0]));
+            Assert.AreEqual(Outcome.Wrong, path.Step(2, 0));
+            Assert.AreEqual(1, path.Cleared);
+            Assert.AreEqual(Outcome.Nothing, path.Step(0, 0));
+        }
+
+        [Test]
+        public void OnHardNoHintTellsTheAnswer()
+        {
+            Assert.IsFalse(LevelRules.For(Level.Hard).GivesAnswer);
+            var ladder = new HintLadder(new[] { "push", "clearer" }, () => "answer") { GivesAnswer = false };
+            Assert.AreEqual("push", ladder.Next());
+            for (int i = 0; i < 4; i++) Assert.AreEqual("clearer", ladder.Next());
+            Assert.AreEqual(2, ladder.Given);
+        }
+
+        [Test]
+        public void FollowingTheRaisedPiecesAlwaysMakesTheSealWhole()
+        {
+            var random = new Random(7);
+            for (int round = 0; round < 200; round++)
+            {
+                var seal = new SealPuzzle(5);
+                foreach (int piece in Enumerable.Range(0, 5).OrderBy(_ => random.Next())) seal.Place(piece);
+                int swaps = 0;
+                while (!seal.IsWhole)
+                {
+                    (int a, int b) = seal.NextSwap();
+                    seal.Swap(a, b);
+                    Assert.LessOrEqual(++swaps, 4);
+                }
+            }
         }
 
         [Test]

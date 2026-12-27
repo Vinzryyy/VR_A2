@@ -35,6 +35,7 @@ namespace Pharaoh.EditorTools
 
             var shell = new TombShell(map);
             shell.Build(_root, materials);
+            _root.gameObject.AddComponent<ShellChunks>();
             PlaceTorches(shell);
             Guard storyteller = PlaceGuards();
             PuzzleRoom[] rooms = new PuzzleFactory(_props, materials, _root, plan).Create();
@@ -74,6 +75,23 @@ namespace Pharaoh.EditorTools
                 PlayerSettings.fullScreenMode = before;
                 AssetDatabase.SaveAssets();
             }
+        }
+
+        [MenuItem("Pharaoh/Build the web page")]
+        public static void BuildWeb() => BuildPage("Builds/Web", BuildOptions.None);
+
+        /// <summary>Plays itself when the address ends in ?auto.</summary>
+        public static void BuildWebForTesting() => BuildPage("Builds/WebTest", BuildOptions.Development);
+
+        private static void BuildPage(string folder, BuildOptions options)
+        {
+            PlayerSettings.WebGL.template = "PROJECT:Pharaoh";
+            // Works on hosts that know nothing about compressed files, such as GitHub Pages.
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.nameFilesAsHashes = options == BuildOptions.None;
+            PlayerSettings.WebGL.initialMemorySize = 256;
+            BuildPlayer(folder, options, BuildTarget.WebGL);
         }
 
         /// <summary>Contains the automatic player that takes pictures.</summary>
@@ -450,7 +468,8 @@ namespace Pharaoh.EditorTools
 
             var root = new GameObject("Game");
             var lights = root.AddComponent<TorchLights>();
-            AssetKit.Set(lights, ("lights", _props.Flames), ("viewer", head));
+            Light[] others = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include).Except(_props.Flames).ToArray();
+            AssetKit.Set(lights, ("lights", _props.Flames), ("others", others), ("viewer", head));
 
             var panel = ScriptableObject.CreateInstance<PanelSettings>();
             panel.themeStyleSheet = AssetKit.Load<ThemeStyleSheet>("UI/Pharaoh.tss");
@@ -501,6 +520,8 @@ namespace Pharaoh.EditorTools
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = 34f;
             pipeline.supportsHDR = true;
+            // Browsers light object by object; this is the most they allow.
+            pipeline.maxAdditionalLightsCount = 8;
             using (var serialized = new SerializedObject(pipeline))
             {
                 serialized.FindProperty("m_AdditionalLightsRenderingMode").intValue = 1;

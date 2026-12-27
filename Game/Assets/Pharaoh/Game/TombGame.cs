@@ -26,7 +26,7 @@ namespace Pharaoh.Game
         [SerializeField] private Transform titleView;
         [SerializeField] private GreatHall greatHall;
 
-        private const string SensitivityKey = "sensitivity", VolumeKey = "volume";
+        private const string SensitivityKey = "sensitivity", VolumeKey = "volume", LevelKey = "level";
         private const float HallRadius = 5.6f;
 
         private readonly TombProgress _progress = new();
@@ -37,7 +37,10 @@ namespace Pharaoh.Game
         private float _started;
         private bool _playing;
         private int _hints, _mistakes;
+        private Level _level;
+        private LevelRules _rules = LevelRules.For(Level.Easy);
         private char _room;
+        private bool _hadMouse;
 
         private static readonly Dictionary<char, string> PlaceNames = new()
         {
@@ -109,6 +112,8 @@ namespace Pharaoh.Game
 
             hud.Started += Play;
             hud.Resumed += Resume;
+            hud.LevelChosen += Choose;
+            Choose((Level)Mathf.Clamp(PlayerPrefs.GetInt(LevelKey, 0), 0, 2));
             hud.Restarted += () => SceneManager.LoadScene(0);
             hud.Quit += Application.Quit;
             hud.SensitivityChanged += SetSensitivity;
@@ -136,6 +141,16 @@ namespace Pharaoh.Game
             }
 
             _head.SetParent(home, false);
+        }
+
+        public void Choose(Level level)
+        {
+            if (_playing) return;
+            (_level, _rules) = (level, LevelRules.For(level));
+            (_stuck.Patience, _stuck.MistakeLimit) = (_rules.Patience, _rules.MistakeLimit);
+            foreach (PuzzleRoom room in rooms) room.Follow(_rules);
+            PlayerPrefs.SetInt(LevelKey, (int)level);
+            hud.ShowLevel(level);
         }
 
         public void Play()
@@ -170,6 +185,7 @@ namespace Pharaoh.Game
             }
 
             if (Time.timeScale <= 0f) return;
+            if (Platform.IsBrowser && !HoldMouse()) return;
             hud.ShowPrompt(interactor.Prompt);
             if (_use.WasPressedThisFrame()) interactor.UseTarget();
             if (_hint.WasPressedThisFrame()) Hint();
@@ -184,8 +200,12 @@ namespace Pharaoh.Game
         private void OfferHelp()
         {
             PuzzleRoom room = CurrentRoom();
-            if (room == null || room.Piece.IsVisible) _stuck.Progress();
-            else if (_stuck.Tick(Time.deltaTime)) hud.Say(null, "Stuck? Press H. The first hint is only a push, the third is the answer.");
+            // Help that comes by itself must not take a piece out of somebody's hand.
+            bool atTable = table.CanArrange && table.Picked == null && Vector3.Distance(explorer.transform.position, table.transform.position) < 5f;
+            if (!_rules.OffersHelp || !atTable && (room == null || room.Piece.IsVisible)) _stuck.Progress();
+            else if (!_stuck.Tick(Time.deltaTime)) return;
+            else if (_rules.HintsComeAlone) GiveHint();
+            else hud.Say(null, "Stuck? Press H. The first hint is only a push, the third is the answer.");
         }
 
         public void ToggleNotes() => hud.ToggleNotes(_notebook.Notes);
@@ -214,6 +234,12 @@ namespace Pharaoh.Game
             char room = Map.Room(TombGrid.ToCell(explorer.transform.position));
             if (room == _room) return;
             _room = room;
+            if (_rules.LightLeads && _progress.Step == Step.FindPieces)
+            {
+                if (CurrentRoom() != null) guide.Stop();
+                else if (!guide.IsGuiding) LeadToNext();
+            }
+
             sounds.Music = room switch { 'H' or 'P' => .62f, 'S' => .42f, '.' => .10f, _ => .20f };
             if (!PlaceNames.TryGetValue(room, out string place) || !_seen.Add(room)) return;
             hud.ShowPlace(place);
@@ -246,17 +272,21 @@ namespace Pharaoh.Game
             _progress.TakePiece(piece.Kind);
             ShowObjective();
             int left = TombProgress.PieceCount - _progress.Taken;
+            if (_rules.LightLeads && _progress.Step == Step.FindPieces) LeadToNext();
             if (left > 0) hud.Say(null, $"A piece of the sun seal. {left} still missing.");
         }
 
         private void OnLaid()
         {
+            _stuck.Progress();
+            if (_progress.Step == Step.RestoreSeal) guide.Stop();
             sounds.Place();
             if (table.CanArrange) hud.Say(null, "All five are here, but in the wrong order. Pick up one piece, then the one it should trade places with.");
         }
 
         private void OnSealMoved(Outcome outcome)
         {
+            _stuck.Progress();
             if (outcome != Outcome.Solved)
             {
                 sounds.Take();
@@ -297,6 +327,12 @@ namespace Pharaoh.Game
                 case Step.RestoreSeal:
                     guide.Lead(Map, explorer.transform, hall.position);
                     break;
+                case Step.HearGuard when _rules.LightLeads:
+                    guide.Lead(Map, explorer.transform, BesideStoryteller);
+                    break;
+                case Step.FindPieces when _rules.LightLeads:
+                    LeadToNext();
+                    break;
                 case Step.EnterPortal:
                     portal.gameObject.SetActive(true);
                     StartCoroutine(OpenDoor());
@@ -311,9 +347,9 @@ namespace Pharaoh.Game
         {
             (string text, string note) = _progress.Step switch
             {
-                Step.FollowLight => ("Follow the shining light", "WASD to walk, Shift to run"),
-                Step.HearGuard => ("Listen to the skeleton by the entrance of the hall", "E to talk"),
-                Step.FindPieces => ("Find the five pieces of the sun seal", "H for help, Tab for your notes"),
+                Step.FollowLight => ("Follow the shining light", "WASD to walk, Shift to run, mouse or left and right arrow to look"),
+                Step.HearGuard => ("Listen to the skeleton by the entrance of the hall", "Click or press E to talk"),
+                Step.FindPieces => ("Find the five pieces of the sun seal", _rules.LightLeads ? "The light leads to the next puzzle. H for help, Tab for your notes" : "H for help, Tab for your notes"),
                 Step.RestoreSeal => ("Put the sun seal back together", "On the round table in the hall"),
                 Step.EnterPortal => ("Go into the portal", "The sealed door is open"),
                 _ => ("", "")
@@ -325,12 +361,37 @@ namespace Pharaoh.Game
         public void Hint()
         {
             _hints++;
+            GiveHint();
+        }
+
+        /// <summary>The light must not blind anybody who looks at the storyteller.</summary>
+        private Vector3 BesideStoryteller => storyteller.transform.position + storyteller.transform.right * 1.7f;
+
+        private PuzzleRoom NextRoom()
+        {
+            Vector3 here = explorer.transform.position;
+            return rooms.Where(r => !_progress.HasTaken(r.Kind)).OrderBy(r => Walk(here, r.Entrance)).FirstOrDefault();
+        }
+
+        private void LeadToNext()
+        {
+            PuzzleRoom next = NextRoom();
+            if (next != null) guide.Lead(Map, explorer.transform, next.Entrance);
+        }
+
+        private void GiveHint()
+        {
             _stuck.Progress();
             PuzzleRoom current = CurrentRoom();
-            Vector3 here = explorer.transform.position;
-            PuzzleRoom next = rooms.Where(r => !_progress.HasTaken(r.Kind)).OrderBy(r => Walk(here, r.Entrance)).FirstOrDefault();
-            if (_progress.Step is Step.FollowLight or Step.HearGuard) guide.Lead(Map, explorer.transform, storyteller.transform.position);
+            PuzzleRoom next = NextRoom();
+            if (_progress.Step is Step.FollowLight or Step.HearGuard) guide.Lead(Map, explorer.transform, BesideStoryteller);
             else if (_progress.Step == Step.EnterPortal) guide.Lead(Map, explorer.transform, portal.transform.position);
+            else if (table.CanArrange && _rules.GivesAnswer)
+            {
+                table.ShowNextSwap();
+                hud.Say(null, "Two pieces are raised. Let them trade places.");
+            }
+            else if (table.CanArrange) hud.Say(null, "The picture must run on from each piece to its neighbour.");
             else if (next == null) guide.Lead(Map, explorer.transform, hall.position);
             else if (current != null && current.Piece.IsVisible) hud.Say(null, "The piece is waiting on its pedestal.");
             else if (current != null)
@@ -347,6 +408,7 @@ namespace Pharaoh.Game
         {
             yield return new WaitForSeconds(GreatHall.Seconds);
             sealedDoor.Open();
+            if (_rules.LightLeads) guide.Lead(Map, explorer.transform, portal.transform.position);
         }
 
         private IEnumerator Leave()
@@ -358,7 +420,24 @@ namespace Pharaoh.Game
             hud.FadeTo(1f, 1.6f);
             yield return new WaitForSeconds(1.8f);
             LockMouse(false);
-            hud.ShowEnd($"You escaped in {(int)seconds / 60} min {(int)seconds % 60:00} s, with {_hints} {(_hints == 1 ? "hint" : "hints")} and {_mistakes} {(_mistakes == 1 ? "mistake" : "mistakes")}.");
+            hud.ShowEnd($"You escaped on {_level} in {(int)seconds / 60} min {(int)seconds % 60:00} s, with {_hints} {(_hints == 1 ? "hint" : "hints")} and {_mistakes} {(_mistakes == 1 ? "mistake" : "mistakes")}.");
+        }
+
+        /// <summary>In a browser Esc takes the mouse away without telling the game, so losing the mouse means pause.</summary>
+        private bool HoldMouse()
+        {
+            bool locked = Cursor.lockState == CursorLockMode.Locked;
+            bool lost = _hadMouse && !locked;
+            _hadMouse = locked;
+            if (lost)
+            {
+                Pause();
+                return false;
+            }
+
+            // The browser may refuse the mouse right after Esc. The next click asks again.
+            if (!locked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) LockMouse(true);
+            return true;
         }
 
         public void Pause()
@@ -373,6 +452,7 @@ namespace Pharaoh.Game
         {
             Time.timeScale = 1f;
             AudioListener.pause = false;
+            _hadMouse = false;
             LockMouse(true);
             hud.ShowPlay();
         }

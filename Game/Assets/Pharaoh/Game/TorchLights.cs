@@ -8,6 +8,7 @@ namespace Pharaoh.Game
     public sealed class TorchLights : MonoBehaviour
     {
         [SerializeField] private Light[] lights;
+        [SerializeField] private Light[] others;
         [SerializeField] private Transform viewer;
         [SerializeField] private int shadowed = 3;
         [SerializeField] private float visibleDistance = 34f;
@@ -18,7 +19,18 @@ namespace Pharaoh.Game
         private float[] _strength;
         private float _nextSort;
 
-        private void Awake() => _strength = lights.Select(l => l.intensity).ToArray();
+        /// <summary>A browser can only draw this many lights at once, so the farthest ones wait.</summary>
+        private const int BrowserBudget = 30;
+
+        private void Awake()
+        {
+            _strength = lights.Select(l => l.intensity).ToArray();
+            if (!Platform.IsBrowser) return;
+            shadowed = 2;
+            // Light goes through walls, so far torches would use up the few places each block has.
+            foreach (Light light in lights) light.range *= .68f;
+            foreach (Light light in others.Where(l => l.type == LightType.Point)) light.range *= .85f;
+        }
 
         private void Update()
         {
@@ -37,6 +49,11 @@ namespace Pharaoh.Game
                 sorted[i].shadows = i < shadowed ? LightShadows.Soft : LightShadows.None;
                 sorted[i].enabled = (sorted[i].transform.position - eye).sqrMagnitude < visibleDistance * visibleDistance;
             }
+
+            if (!Platform.IsBrowser) return;
+            float Gap(Light l) => Vector3.Distance(l.transform.position, eye) - l.range;
+            int place = 0;
+            foreach (Light one in lights.Concat(others).Where(l => l.gameObject.activeInHierarchy).OrderBy(Gap)) one.enabled = place++ < BrowserBudget;
         }
     }
 }

@@ -26,8 +26,15 @@ namespace Pharaoh.Game
         {
             string[] arguments = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(arguments, "-shots");
-            if (at < 0) yield break;
-            _folder = arguments[at + 1];
+            while (Platform.IsBrowser && Application.absoluteURL.Contains("look"))
+            {
+                Debug.Log($"SHOT yaw {FindAnyObjectByType<Explorer>().transform.eulerAngles.y:0.0}");
+                yield return new WaitForSecondsRealtime(.5f);
+            }
+
+            bool inBrowser = Platform.IsBrowser && Application.absoluteURL.Contains("auto");
+            if (at < 0 && !inBrowser) yield break;
+            _folder = inBrowser ? null : arguments[at + 1];
             _game = GetComponent<TombGame>();
             _explorer = FindAnyObjectByType<Explorer>();
             _interactor = FindAnyObjectByType<Interactor>();
@@ -39,6 +46,9 @@ namespace Pharaoh.Game
                 };
             yield return new WaitForSeconds(3f);
             yield return Shot("title");
+            string wish = inBrowser ? Application.absoluteURL : string.Join(" ", arguments);
+            foreach (Level level in Enum.GetValues(typeof(Level)))
+                if (wish.Contains($"level={level}")) _game.Choose(level);
             _game.Play();
             yield return new WaitUntil(() => _game.IsPlaying);
             yield return new WaitForSeconds(3f);
@@ -121,6 +131,7 @@ namespace Pharaoh.Game
             foreach (Sign sign in new[] { FlamePuzzle.Order[0], FlamePuzzle.Order[3] }.Concat(FlamePuzzle.Order))
             {
                 FlameBowl bowl = bowls.First(b => b.Sign == sign);
+                if (bowl.Prompt == null) continue;
                 yield return Follow(new[] { room.Entrance, Front(bowl, 1.5f) });
                 yield return Use(bowl, .8f);
             }
@@ -254,6 +265,9 @@ namespace Pharaoh.Game
             yield return new WaitForSeconds(1.5f);
             yield return Face(middle + Vector3.up * .8f);
             yield return Shot("seal-broken");
+            _game.Hint();
+            yield return new WaitForSeconds(1f);
+            yield return Shot("seal-hint");
             for (int slot = 1; slot < TombProgress.PieceCount && !table.Puzzle.IsWhole; slot++)
             {
                 int wanted = (table.Puzzle[slot - 1] + 1) % TombProgress.PieceCount;
@@ -336,6 +350,14 @@ namespace Pharaoh.Game
         private IEnumerator Shot(string name)
         {
             yield return new WaitForEndOfFrame();
+            if (_folder == null)
+            {
+                // The page takes the picture when it reads this line.
+                Debug.Log($"SHOT {name}");
+                yield return new WaitForSecondsRealtime(1.5f);
+                yield break;
+            }
+
             string path = Path.Combine(_folder, $"u{_shots++:00}-{name}.png");
             ScreenCapture.CaptureScreenshot(path);
             Debug.Log($"SHOT {name}");

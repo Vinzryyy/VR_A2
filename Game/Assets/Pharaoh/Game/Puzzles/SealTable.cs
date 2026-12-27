@@ -77,9 +77,18 @@ namespace Pharaoh.Game
 
             SealWedge other = _picked;
             Pick(null);
+            foreach (SealWedge one in wedges) one.IsHinted = false;
             Outcome outcome = _puzzle.Swap(SlotOf(other.Piece), SlotOf(wedge.Piece));
             Arrange();
             Moved?.Invoke(outcome);
+        }
+
+        /// <summary>Raises the two pieces that should trade places next.</summary>
+        public void ShowNextSwap()
+        {
+            Pick(null);
+            (int a, int b) = _puzzle.NextSwap();
+            WedgeAt(a).IsHinted = WedgeAt(b).IsHinted = true;
         }
 
         private void Pick(SealWedge wedge)

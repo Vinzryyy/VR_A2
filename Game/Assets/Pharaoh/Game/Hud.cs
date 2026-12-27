@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Pharaoh.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -17,6 +18,7 @@ namespace Pharaoh.Game
         private float _captionLeft, _fadeTarget = 0f, _fadeNow = 1f, _fadeSpeed = .7f;
 
         public event Action Started, Resumed, Restarted, Quit;
+        public event Action<Level> LevelChosen;
         public event Action<float> SensitivityChanged, VolumeChanged;
 
         private void OnEnable()
@@ -32,10 +34,14 @@ namespace Pharaoh.Game
             (_notesBox, _notesList, _noted) = (Find<VisualElement>("notes"), Find<VisualElement>("notes-list"), Find<VisualElement>("noted"));
             _start = Find<Button>("start");
             _start.clicked += () => Started?.Invoke();
+            foreach (Level level in Enum.GetValues(typeof(Level))) Find<Button>($"level-{level}").clicked += () => LevelChosen?.Invoke(level);
             Find<Button>("resume").clicked += () => Resumed?.Invoke();
             Find<Button>("restart").clicked += () => Restarted?.Invoke();
             Find<Button>("again").clicked += () => Restarted?.Invoke();
             foreach (string name in new[] { "quit", "quit-pause", "quit-end" }) Find<Button>(name).clicked += () => Quit?.Invoke();
+            // A browser tab is closed by the browser.
+            if (Platform.IsBrowser)
+                foreach (string name in new[] { "quit", "quit-pause", "quit-end" }) Find<Button>(name).style.display = DisplayStyle.None;
             Find<Slider>("sensitivity").RegisterValueChangedCallback(e => SensitivityChanged?.Invoke(e.newValue));
             Find<Slider>("volume").RegisterValueChangedCallback(e => VolumeChanged?.Invoke(e.newValue));
             ShowTitle();
@@ -45,6 +51,17 @@ namespace Pharaoh.Game
         {
             _root.Q<Slider>("sensitivity").SetValueWithoutNotify(sensitivity);
             _root.Q<Slider>("volume").SetValueWithoutNotify(volume);
+        }
+
+        public void ShowLevel(Level chosen)
+        {
+            foreach (Level level in Enum.GetValues(typeof(Level))) _root.Q<Button>($"level-{level}").EnableInClassList("level-chosen", level == chosen);
+            _root.Q<Label>("level-note").text = chosen switch
+            {
+                Level.Easy => "A light leads the way, hints come by themselves, mistakes cost little.",
+                Level.Normal => "You find the way. Help comes when you ask for it.",
+                _ => "Nobody offers help, and no hint tells the answer."
+            };
         }
 
         public void ShowTitle()

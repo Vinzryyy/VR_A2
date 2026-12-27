@@ -24,6 +24,9 @@ namespace Pharaoh.Game
         protected abstract string Answer { get; }
         public Vector3 Entrance => entrance.position;
 
+        /// <summary>Sets what the chosen level changes in this room.</summary>
+        public virtual void Follow(LevelRules rules) => Hints.GivesAnswer = rules.GivesAnswer;
+
         private void Awake() => Hints = new HintLadder(hints, () => Answer);
 
         protected void Report(Outcome outcome, string text = null)

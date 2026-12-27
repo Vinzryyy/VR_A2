@@ -16,7 +16,7 @@
             <ui:Label text="Written down. Tab opens your notes" class="note" />
         </ui:VisualElement>
         <ui:VisualElement name="prompt-box" class="prompt-box hidden" picking-mode="Ignore">
-            <ui:Label text="E" class="key" />
+            <ui:Label text="Click or E" class="key" />
             <ui:Label name="prompt" class="prompt" />
         </ui:VisualElement>
         <ui:VisualElement name="caption-box" class="caption-box hidden" picking-mode="Ignore">
@@ -29,6 +29,12 @@
             <ui:Label text="The Curse" class="title-line" />
             <ui:Label text="of Pharaoh" class="title-line" />
             <ui:Label text="Five puzzles, one broken seal, one way out." class="tagline" />
+            <ui:VisualElement class="levels">
+                <ui:Button name="level-Easy" text="Easy" class="button level" />
+                <ui:Button name="level-Normal" text="Normal" class="button level" />
+                <ui:Button name="level-Hard" text="Hard" class="button level" />
+            </ui:VisualElement>
+            <ui:Label name="level-note" class="level-note" />
             <ui:Button name="start" text="Enter the tomb" class="button button-main" />
             <ui:Button name="quit" text="Quit" class="button" />
         </ui:VisualElement>

@@ -39,6 +39,12 @@ namespace Pharaoh.Game
 
         public Vector3 TilePosition(int row, int column) => tiles[row * Columns + column].position;
 
+        public override void Follow(LevelRules rules)
+        {
+            base.Follow(rules);
+            _puzzle.KeepsProgress = rules.KeepsProgress;
+        }
+
         private void Update()
         {
             _rest -= Time.deltaTime;
@@ -75,7 +81,7 @@ namespace Pharaoh.Game
                 ThrownBack?.Invoke(start.position);
             }
 
-            Report(outcome, outcome == Outcome.Wrong ? "The floor gives way, and the river carries you back." : null);
+            Report(outcome, outcome == Outcome.Wrong ? _puzzle.KeepsProgress && _puzzle.Cleared > 0 ? "The river carries you back, but the rows you found stay safe." : "The floor gives way, and the river carries you back." : null);
         }
     }
 }

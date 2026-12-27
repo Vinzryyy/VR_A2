@@ -14,6 +14,7 @@ namespace Pharaoh.Game
 
         public int Piece => piece;
         public bool IsLifted { get; set; }
+        public bool IsHinted { get; set; }
 
         public override string Prompt =>
             !table.CanArrange ? table.Prompt : table.Picked == null ? "Pick up this piece" : IsLifted ? "Put it back" : "Swap with this piece";
@@ -29,7 +30,7 @@ namespace Pharaoh.Game
         private void Update()
         {
             bool moving = Quaternion.Angle(transform.localRotation, _turn) > 1f;
-            _lift = Mathf.MoveTowards(_lift, IsLifted || moving ? .16f : 0f, Time.deltaTime * .6f);
+            _lift = Mathf.MoveTowards(_lift, IsLifted || moving ? .16f : IsHinted ? .09f : 0f, Time.deltaTime * .6f);
             transform.localRotation = Quaternion.RotateTowards(transform.localRotation, _turn, 260f * Time.deltaTime);
             transform.localPosition = Vector3.up * _lift;
         }

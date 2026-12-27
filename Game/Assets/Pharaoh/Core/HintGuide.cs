@@ -15,12 +15,15 @@ namespace Pharaoh.Core
         public HintLadder(IReadOnlyList<string> hints, Func<string> answer) => (_hints, _answer) = (hints, answer);
 
         public int Given { get; private set; }
-        public int Total => _hints.Count + 1;
+        public int Total => _hints.Count + (GivesAnswer ? 1 : 0);
+
+        /// <summary>Without it the ladder ends one step before the answer.</summary>
+        public bool GivesAnswer { get; set; } = true;
 
         /// <summary>The next hint. After the last one it keeps giving the answer, which may change with the puzzle.</summary>
         public string Next()
         {
-            string text = Given < _hints.Count ? _hints[Given] : _answer();
+            string text = Given < _hints.Count ? _hints[Given] : GivesAnswer ? _answer() : _hints[^1];
             Given = Math.Min(Given + 1, Total);
             return text;
         }
@@ -29,8 +32,11 @@ namespace Pharaoh.Core
     /// <summary>Notices when somebody is stuck: no progress for a while, or several mistakes in a row.</summary>
     public sealed class StuckWatch
     {
-        public const float Patience = 55f;
-        public const int MistakeLimit = 3;
+        public const float DefaultPatience = 55f;
+        public const int DefaultMistakeLimit = 3;
+
+        public float Patience { get; set; } = DefaultPatience;
+        public int MistakeLimit { get; set; } = DefaultMistakeLimit;
 
         private float _idle;
         private int _mistakes;

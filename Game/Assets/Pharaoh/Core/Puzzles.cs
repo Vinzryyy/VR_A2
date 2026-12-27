@@ -11,6 +11,9 @@ namespace Pharaoh.Core
     {
         public static readonly Sign[] Order = { Sign.Scarab, Sign.Horizon, Sign.Water, Sign.Eye };
 
+        /// <summary>A wrong bowl leaves the lit ones burning.</summary>
+        public bool KeepsProgress { get; set; }
+
         public int Lit { get; private set; }
         public bool IsSolved => Lit == Order.Length;
 
@@ -21,7 +24,7 @@ namespace Pharaoh.Core
             if (IsSolved || IsLit(sign)) return Outcome.Nothing;
             if (sign != Order[Lit])
             {
-                Lit = 0;
+                if (!KeepsProgress) Lit = 0;
                 return Outcome.Wrong;
             }
 
@@ -175,6 +178,9 @@ namespace Pharaoh.Core
             new[] { Sign.Horizon, Sign.Water, Sign.Ankh, Sign.Ibis, Sign.Seated, Sign.Eye }
         };
 
+        /// <summary>A wrong tile leaves the rows behind it safe.</summary>
+        public bool KeepsProgress { get; set; }
+
         public int Cleared { get; private set; }
         public bool IsSolved => Cleared == Order.Length;
 
@@ -183,7 +189,7 @@ namespace Pharaoh.Core
             if (row < Cleared) return Outcome.Nothing;
             if (row > Cleared || Tiles[row][column] != Order[row])
             {
-                Cleared = 0;
+                if (!KeepsProgress) Cleared = 0;
                 return Outcome.Wrong;
             }
 
@@ -234,6 +240,17 @@ namespace Pharaoh.Core
             if (Array.IndexOf(_slots, piece) >= 0) return;
             _slots[Array.IndexOf(_slots, -1)] = piece;
             if (IsWhole) (_slots[0], _slots[2]) = (_slots[2], _slots[0]);
+        }
+
+        /// <summary>Two slots to trade that bring the picture one step closer to whole.</summary>
+        public (int a, int b) NextSwap()
+        {
+            if (!IsFull || IsWhole) throw new InvalidOperationException("Nothing to trade");
+            for (int slot = 1; ; slot++)
+            {
+                int wanted = (_slots[slot - 1] + 1) % _slots.Length;
+                if (_slots[slot] != wanted) return (slot, Array.IndexOf(_slots, wanted));
+            }
         }
 
         public Outcome Swap(int a, int b)

@@ -14,10 +14,13 @@ namespace Pharaoh.Game
         [SerializeField] private float runSpeed = 4.6f;
         [SerializeField] private float stride = 1.9f;
 
-        private const float EyeHeight = 1.62f, StickDegrees = 150f, MouseDegrees = .07f;
+        private const float EyeHeight = 1.62f, StickDegrees = 150f, KeyDegrees = 110f;
+
+        /// <summary>Degrees for each step of the mouse. A browser counts larger steps, so it needs more for the same hand movement.</summary>
+        private static float MouseDegrees => Platform.IsBrowser ? .21f : .14f;
 
         private CharacterController _body;
-        private InputAction _move, _look, _stick, _run;
+        private InputAction _move, _look, _stick, _keys, _run;
         private Vector3 _velocity;
         private float _pitch, _walked, _fall;
 
@@ -35,15 +38,17 @@ namespace Pharaoh.Game
             _body = GetComponent<CharacterController>();
             _move = new InputAction(binding: "<Gamepad>/leftStick");
             _move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s").With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
-            _move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow").With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
+            _move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow");
+            _keys = new InputAction();
+            _keys.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/leftArrow").With("Positive", "<Keyboard>/rightArrow");
             _look = new InputAction(binding: "<Mouse>/delta");
             _stick = new InputAction(binding: "<Gamepad>/rightStick");
             _run = new InputAction(binding: "<Keyboard>/shift");
             _run.AddBinding("<Gamepad>/leftStickPress");
         }
 
-        private void OnEnable() => Array.ForEach(new[] { _move, _look, _stick, _run }, a => a.Enable());
-        private void OnDisable() => Array.ForEach(new[] { _move, _look, _stick, _run }, a => a.Disable());
+        private void OnEnable() => Array.ForEach(new[] { _move, _look, _stick, _keys, _run }, a => a.Enable());
+        private void OnDisable() => Array.ForEach(new[] { _move, _look, _stick, _keys, _run }, a => a.Disable());
 
         public void LookAt(Vector3 point)
         {
@@ -68,6 +73,7 @@ namespace Pharaoh.Game
             if (!Frozen)
             {
                 Vector2 turn = _look.ReadValue<Vector2>() * MouseDegrees + _stick.ReadValue<Vector2>() * (StickDegrees * Time.deltaTime);
+                turn.x += _keys.ReadValue<float>() * KeyDegrees * Time.deltaTime;
                 transform.Rotate(0f, turn.x * Sensitivity, 0f);
                 _pitch = Mathf.Clamp(_pitch - turn.y * Sensitivity, -80f, 80f);
                 Vector2 input = Vector2.ClampMagnitude(_move.ReadValue<Vector2>(), 1f);
