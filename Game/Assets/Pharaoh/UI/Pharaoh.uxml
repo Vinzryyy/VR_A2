@@ -1,0 +1,43 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Pharaoh.uss" />
+    <ui:VisualElement name="play" class="screen" picking-mode="Ignore">
+        <ui:VisualElement name="dot" class="dot" picking-mode="Ignore" />
+        <ui:VisualElement name="objective-box" class="objective-box" picking-mode="Ignore">
+            <ui:Label name="objective" class="objective" />
+            <ui:VisualElement name="pips" class="pips" />
+            <ui:Label name="note" class="note" />
+        </ui:VisualElement>
+        <ui:VisualElement name="prompt-box" class="prompt-box hidden" picking-mode="Ignore">
+            <ui:Label text="E" class="key" />
+            <ui:Label name="prompt" class="prompt" />
+        </ui:VisualElement>
+        <ui:VisualElement name="caption-box" class="caption-box hidden" picking-mode="Ignore">
+            <ui:Label name="speaker" class="speaker" />
+            <ui:Label name="caption" class="caption" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="title" class="screen title-screen">
+        <ui:VisualElement class="title-block">
+            <ui:Label text="The Curse" class="title-line" />
+            <ui:Label text="of Pharaoh" class="title-line" />
+            <ui:Label text="Five treasures, nine barrels, one way out." class="tagline" />
+            <ui:Button name="start" text="Enter the tomb" class="button button-main" />
+            <ui:Button name="quit" text="Quit" class="button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="pause" class="screen menu-screen">
+        <ui:Label text="Paused" class="menu-title" />
+        <ui:Slider name="sensitivity" label="Mouse sensitivity" low-value="0.2" high-value="3" class="slider" />
+        <ui:Slider name="volume" label="Volume" low-value="0" high-value="1" class="slider" />
+        <ui:Button name="resume" text="Resume" class="button button-main" />
+        <ui:Button name="restart" text="Start over" class="button" />
+        <ui:Button name="quit-pause" text="Quit" class="button" />
+    </ui:VisualElement>
+    <ui:VisualElement name="fade" class="screen fade" picking-mode="Ignore" />
+    <ui:VisualElement name="end" class="screen menu-screen">
+        <ui:Label text="Daylight" class="menu-title" />
+        <ui:Label name="result" class="result" />
+        <ui:Button name="again" text="Play again" class="button button-main" />
+        <ui:Button name="quit-end" text="Quit" class="button" />
+    </ui:VisualElement>
+</ui:UXML>

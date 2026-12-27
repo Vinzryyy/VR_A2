@@ -1,0 +1,34 @@
+# Dibuat ulang oleh Unity
+/Game/Library/
+/Game/Temp/
+/Game/Obj/
+/Game/Logs/
+/Game/UserSettings/
+/Game/MemoryCaptures/
+/Game/Recordings/
+
+# Hasil build
+/Game/Builds/
+*.app
+*.apk
+*.aab
+
+# Editor kode
+/Game/*.csproj
+/Game/*.sln
+/Game/*.slnx
+/Game/.vs/
+/Game/.idea/
+/Game/.vscode/
+
+node_modules/
+dist/
+.DS_Store
+.env*
+
+# Blender
+*.blend1
+__pycache__/
+
+# Dibuat ulang oleh Blender/build_models.py
+/Blender/Models/

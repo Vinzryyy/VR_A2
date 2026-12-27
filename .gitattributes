@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.unity text merge=unityyamlmerge
+*.prefab text merge=unityyamlmerge
+*.asset text merge=unityyamlmerge
+*.anim text merge=unityyamlmerge
+*.png binary
+*.jpg binary
+*.wav binary
+*.ttf binary
+*.fbx binary
+*.blend binary
+# Selalu biner walaupun berakhiran .asset
+LightingData.asset binary

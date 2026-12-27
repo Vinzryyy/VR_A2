@@ -1,0 +1,1 @@
+{ "name": "Pharaoh.Game", "rootNamespace": "Pharaoh.Game", "references": ["Pharaoh.Core", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"], "autoReferenced": true }
