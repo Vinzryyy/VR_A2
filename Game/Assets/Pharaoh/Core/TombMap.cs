@@ -16,10 +16,10 @@ namespace Pharaoh.Core
     }
 
     /// <summary>The floor plan, read from a text file. '#' is rock, everything else can be walked on.
-    /// The altar is open floor with something in the middle, so walks go around it.</summary>
+    /// A lower-case letter has something standing in the middle, so walks go around it.</summary>
     public sealed class TombMap
     {
-        public const char Rock = '#', HallDoor = 'D', Gate = 'G', Altar = 'h';
+        public const char Rock = '#', SealedDoor = 'D';
 
         public static readonly Cell[] Directions = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
 
@@ -38,6 +38,9 @@ namespace Pharaoh.Core
         public char this[Cell cell] =>
             cell.Row < 0 || cell.Row >= Height || cell.X < 0 || cell.X >= Width ? Rock : _rows[cell.Row][cell.X];
 
+        /// <summary>The room a cell belongs to, as an upper-case letter.</summary>
+        public char Room(Cell cell) => char.ToUpperInvariant(this[cell]);
+
         public bool IsOpen(Cell cell) => this[cell] != Rock;
 
         public IEnumerable<Cell> OpenCells()
@@ -47,8 +50,17 @@ namespace Pharaoh.Core
                     if (IsOpen(new Cell(x, row))) yield return new Cell(x, row);
         }
 
-        /// <summary>Shortest walk including both ends, or an empty list when there is none.</summary>
+        /// <summary>
+        /// Shortest walk including both ends, or an empty list when there is none.
+        /// Goes around columns and tables, and past them only when nothing else is left.
+        /// </summary>
         public List<Cell> Path(Cell from, Cell to, Func<Cell, bool> blocked = null)
+        {
+            List<Cell> path = Search(from, to, blocked, true);
+            return path.Count > 0 ? path : Search(from, to, blocked, false);
+        }
+
+        private List<Cell> Search(Cell from, Cell to, Func<Cell, bool> blocked, bool avoid)
         {
             var cameFrom = new Dictionary<Cell, Cell> { [from] = from };
             var queue = new Queue<Cell>();
@@ -59,7 +71,7 @@ namespace Pharaoh.Core
                 foreach (Cell direction in Directions)
                 {
                     Cell next = current + direction;
-                    bool around = this[next] == Altar && !next.Equals(to);
+                    bool around = avoid && char.IsLower(this[next]) && !next.Equals(to);
                     if (!IsOpen(next) || around || cameFrom.ContainsKey(next) || blocked != null && blocked(next)) continue;
                     cameFrom[next] = current;
                     queue.Enqueue(next);

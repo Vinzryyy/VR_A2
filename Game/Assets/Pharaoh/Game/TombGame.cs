@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Pharaoh.Core;
 using UnityEngine;
@@ -7,40 +8,49 @@ using UnityEngine.SceneManagement;
 
 namespace Pharaoh.Game
 {
-    /// <summary>Connects what the explorer does to the rules, and the rules to doors, light, sound and text.</summary>
+    /// <summary>Connects the puzzles and the explorer to the story, and the story to doors, light, sound and text.</summary>
     public sealed class TombGame : MonoBehaviour
     {
         [SerializeField] private TextAsset plan;
         [SerializeField] private Explorer explorer;
         [SerializeField] private Interactor interactor;
-        [SerializeField] private Hands hands;
         [SerializeField] private Hud hud;
         [SerializeField] private TombSounds sounds;
         [SerializeField] private GuideLight guide;
-        [SerializeField] private StoneDoor hallDoor;
-        [SerializeField] private StoneDoor gate;
+        [SerializeField] private PuzzleRoom[] rooms;
+        [SerializeField] private SealTable table;
+        [SerializeField] private StoneDoor sealedDoor;
         [SerializeField] private Portal portal;
         [SerializeField] private Guard storyteller;
         [SerializeField] private Transform hall;
-        [SerializeField] private Transform barrelRoom;
-        [SerializeField] private Transform plateRoom;
         [SerializeField] private Transform titleView;
+        [SerializeField] private GreatHall greatHall;
 
         private const string SensitivityKey = "sensitivity", VolumeKey = "volume";
         private const float HallRadius = 5.6f;
 
         private readonly TombProgress _progress = new();
-        private Treasure[] _treasures;
-        private PressurePlate[] _plates;
-        private InputAction _use, _hint, _menu;
+        private readonly Notebook _notebook = new();
+        private readonly StuckWatch _stuck = new();
+        private InputAction _use, _hint, _menu, _notes;
         private Transform _head;
         private float _started;
         private bool _playing;
-        private int _hints;
+        private int _hints, _mistakes;
+        private char _room;
+
+        private static readonly Dictionary<char, string> PlaceNames = new()
+        {
+            ['H'] = "Hall of the Sun", ['A'] = "Chamber of the Azure Flame", ['W'] = "Chamber of the Sunbeam", ['S'] = "Hall of Judgement",
+            ['T'] = "River of the Dead", ['B'] = "The Royal Cellar", ['P'] = "Avenue of the Jackals"
+        };
+
+        private readonly HashSet<char> _seen = new();
 
         public TombProgress Progress => _progress;
         public TombMap Map { get; private set; }
         public bool IsPlaying => _playing;
+        public int Mistakes => _mistakes;
 
         private void Awake()
         {
@@ -53,6 +63,8 @@ namespace Pharaoh.Game
             _hint.AddBinding("<Gamepad>/buttonNorth");
             _menu = new InputAction(binding: "<Keyboard>/escape");
             _menu.AddBinding("<Gamepad>/start");
+            _notes = new InputAction(binding: "<Keyboard>/tab");
+            _notes.AddBinding("<Gamepad>/select");
             Time.timeScale = 1f;
         }
 
@@ -61,6 +73,7 @@ namespace Pharaoh.Game
             _use.Enable();
             _hint.Enable();
             _menu.Enable();
+            _notes.Enable();
         }
 
         private void OnDisable()
@@ -68,19 +81,31 @@ namespace Pharaoh.Game
             _use.Disable();
             _hint.Disable();
             _menu.Disable();
+            _notes.Disable();
         }
 
         private void Start()
         {
-            _treasures = FindObjectsByType<Treasure>();
-            _plates = FindObjectsByType<PressurePlate>();
-            foreach (Interactable item in FindObjectsByType<Interactable>()) item.Used += Use;
-            foreach (Guard guard in FindObjectsByType<Guard>()) guard.Spoke += OnSpoke;
+            foreach (PuzzleRoom room in rooms)
+            {
+                room.Moved += OnMoved;
+                room.Said += text => hud.Say(null, text);
+                room.Piece.Used += _ => Take(room.Piece);
+                if (room is PathRoom path) path.ThrownBack += place => StartCoroutine(ThrowBack(place));
+            }
+
+            foreach (Guard guard in FindObjectsByType<Guard>())
+            {
+                guard.Used += _ => guard.SayNext();
+                guard.Spoke += OnSpoke;
+            }
+
+            foreach (Inscription inscription in FindObjectsByType<Inscription>()) inscription.Used += _ => ReadInscription(inscription);
+            table.Laid += OnLaid;
+            table.Moved += OnSealMoved;
             explorer.Stepped += sounds.Step;
             portal.Entered += _progress.EnterPortal;
             _progress.StepChanged += OnStep;
-            _progress.HallOpened += () => StartCoroutine(OpenDoor(hallDoor));
-            _progress.GateOpened += () => StartCoroutine(OpenDoor(gate));
 
             hud.Started += Play;
             hud.Resumed += Resume;
@@ -92,6 +117,7 @@ namespace Pharaoh.Game
             SetVolume(PlayerPrefs.GetFloat(VolumeKey, .8f));
             hud.SetSliders(explorer.Sensitivity, AudioListener.volume);
             guide.Stop();
+            sounds.Music = .55f;
             portal.gameObject.SetActive(false);
             StartCoroutine(TitleShot());
         }
@@ -114,8 +140,7 @@ namespace Pharaoh.Game
 
         public void Play()
         {
-            if (_playing) return;
-            StartCoroutine(Enter());
+            if (!_playing) StartCoroutine(Enter());
         }
 
         private IEnumerator Enter()
@@ -148,145 +173,180 @@ namespace Pharaoh.Game
             hud.ShowPrompt(interactor.Prompt);
             if (_use.WasPressedThisFrame()) interactor.UseTarget();
             if (_hint.WasPressedThisFrame()) Hint();
+            if (_notes.WasPressedThisFrame()) ToggleNotes();
+            OfferHelp();
+            NoticeRoom();
             Vector3 away = explorer.transform.position - hall.position;
             if (_progress.Step == Step.FollowLight && Mathf.Max(Mathf.Abs(away.x), Mathf.Abs(away.z)) < HallRadius) _progress.ReachHall();
         }
 
-        private void Use(Interactable item)
+        /// <summary>Speaks up only when somebody is stuck in front of a puzzle, never while they get on well.</summary>
+        private void OfferHelp()
         {
-            switch (item)
+            PuzzleRoom room = CurrentRoom();
+            if (room == null || room.Piece.IsVisible) _stuck.Progress();
+            else if (_stuck.Tick(Time.deltaTime)) hud.Say(null, "Stuck? Press H. The first hint is only a push, the third is the answer.");
+        }
+
+        public void ToggleNotes() => hud.ToggleNotes(_notebook.Notes);
+
+        private PuzzleRoom CurrentRoom()
+        {
+            Vector3 here = explorer.transform.position;
+            char letter = Map.Room(TombGrid.ToCell(here));
+            return rooms.FirstOrDefault(r => !_progress.HasTaken(r.Kind) && Map.Room(TombGrid.ToCell(r.Entrance)) == letter);
+        }
+
+        private void ReadInscription(Inscription inscription)
+        {
+            hud.Say(null, inscription.Text);
+            Note(inscription.Text);
+        }
+
+        private void Note(string text)
+        {
+            if (_notebook.Write(text)) hud.ShowNoted(_notebook.Notes);
+        }
+
+        /// <summary>The first step into a great room gets its name, and the music follows the explorer.</summary>
+        private void NoticeRoom()
+        {
+            char room = Map.Room(TombGrid.ToCell(explorer.transform.position));
+            if (room == _room) return;
+            _room = room;
+            sounds.Music = room switch { 'H' or 'P' => .62f, 'S' => .42f, '.' => .10f, _ => .20f };
+            if (!PlaceNames.TryGetValue(room, out string place) || !_seen.Add(room)) return;
+            hud.ShowPlace(place);
+            if (room is 'H' or 'P') sounds.Arrive();
+        }
+
+        private void OnMoved(PuzzleRoom room, Outcome outcome)
+        {
+            switch (outcome)
             {
-                case Treasure treasure:
-                    hands.Take(treasure);
+                case Outcome.Right:
+                    _stuck.Progress();
                     sounds.Take();
                     break;
-                case Pedestal pedestal when hands.Held != null:
-                    Offer(pedestal);
+                case Outcome.Wrong:
+                    _mistakes++;
+                    _stuck.Mistake();
+                    sounds.Wrong();
                     break;
-                case Pedestal pedestal:
-                    hud.Say(null, pedestal.Riddle);
-                    break;
-                case Guard guard:
-                    guard.SayNext();
-                    break;
-                case Inscription inscription:
-                    hud.Say(null, inscription.Text);
-                    break;
-                case Barrel barrel:
-                    Search(barrel);
-                    break;
-                case PressurePlate plate:
-                    Press(plate);
-                    break;
+                case Outcome.Solved: sounds.Reveal(); break;
             }
         }
 
-        private void Offer(Pedestal pedestal)
+        private void Take(Piece piece)
         {
-            string title = hands.Held.Title;
-            if (_progress.Place(hands.Held.Kind, pedestal.Answer))
+            piece.Take();
+            sounds.Place();
+            table.Carry(piece.Kind);
+            guide.Stop();
+            _progress.TakePiece(piece.Kind);
+            ShowObjective();
+            int left = TombProgress.PieceCount - _progress.Taken;
+            if (left > 0) hud.Say(null, $"A piece of the sun seal. {left} still missing.");
+        }
+
+        private void OnLaid()
+        {
+            sounds.Place();
+            if (table.CanArrange) hud.Say(null, "All five are here, but in the wrong order. Pick up one piece, then the one it should trade places with.");
+        }
+
+        private void OnSealMoved(Outcome outcome)
+        {
+            if (outcome != Outcome.Solved)
             {
-                hands.PlaceOn(pedestal.Top);
-                pedestal.Fill();
-                sounds.Place();
-                guide.Stop();
-                ShowObjective();
+                sounds.Take();
                 return;
             }
 
-            sounds.Wrong();
-            hud.Say(null, $"The stone stays cold. The {title} does not answer this riddle.\n{pedestal.Riddle}");
+            sounds.Awaken();
+            greatHall.Awaken();
+            _progress.RestoreSeal();
         }
 
-        private void Search(Barrel barrel)
+        private IEnumerator ThrowBack(Vector3 place)
         {
-            barrel.Tip();
-            sounds.Wood();
-            if (_progress.OpenBarrel(barrel.Sign))
-            {
-                sounds.Reveal();
-                hud.Say(null, "Under the feather, a golden scarab. It is warm.");
-                return;
-            }
-
-            hud.Say(null, "Nothing but dust and an old smell.");
-        }
-
-        private void Press(PressurePlate plate)
-        {
-            bool right = _progress.PressPlate(plate.Sign);
-            plate.Press(right);
-            if (right) sounds.Place();
-            else
-            {
-                sounds.Wrong();
-                hud.Say(null, "The plate throws the scarab back into your hand.");
-            }
+            explorer.Frozen = true;
+            hud.FadeTo(1f, .25f);
+            yield return new WaitForSeconds(.4f);
+            explorer.Teleport(place);
+            hud.FadeTo(0f, .8f);
+            // Whoever still holds the key would walk straight back in the dark.
+            yield return new WaitForSeconds(.9f);
+            explorer.Frozen = false;
         }
 
         private void OnSpoke(Guard guard, string line)
         {
             hud.Say(guard.Title, line);
+            if (guard.IsClue(line)) Note($"{char.ToUpper(guard.Title[0])}{guard.Title[1..]}: {line}");
             if (guard == storyteller && guard.HasSaidEverything) _progress.HearGuard();
         }
 
         private void OnStep(Step step)
         {
             guide.Stop();
-            foreach (PressurePlate plate in _plates) plate.WantsScarab = step == Step.UsePlate;
             ShowObjective();
             switch (step)
             {
-                case Step.FollowLight: guide.Lead(Map, explorer.transform, hall.position); break;
-                case Step.FindScarab: guide.Lead(Map, explorer.transform, barrelRoom.position); break;
-                case Step.UsePlate: guide.Lead(Map, explorer.transform, plateRoom.position); break;
-                case Step.EnterPortal: portal.gameObject.SetActive(true); break;
-                case Step.Escaped: StartCoroutine(Leave()); break;
+                case Step.FollowLight:
+                case Step.RestoreSeal:
+                    guide.Lead(Map, explorer.transform, hall.position);
+                    break;
+                case Step.EnterPortal:
+                    portal.gameObject.SetActive(true);
+                    StartCoroutine(OpenDoor());
+                    break;
+                case Step.Escaped:
+                    StartCoroutine(Leave());
+                    break;
             }
         }
 
         private void ShowObjective()
         {
-            int total = _progress.Step == Step.FindTreasures ? TombProgress.TreasureCount : 0;
             (string text, string note) = _progress.Step switch
             {
                 Step.FollowLight => ("Follow the shining light", "WASD to walk, Shift to run"),
                 Step.HearGuard => ("Listen to the skeleton by the entrance of the hall", "E to talk"),
-                Step.FindTreasures => ("Find the five treasures and answer the riddles", "H for a guiding light"),
-                Step.FindScarab => ("Nine barrels, one golden scarab", "The great Anubis may know which"),
-                Step.UsePlate => ("Only one plate opens the last gate", "Read Anubis again"),
-                Step.EnterPortal => ("Go into the portal", "Through the gate in the north"),
+                Step.FindPieces => ("Find the five pieces of the sun seal", "H for help, Tab for your notes"),
+                Step.RestoreSeal => ("Put the sun seal back together", "On the round table in the hall"),
+                Step.EnterPortal => ("Go into the portal", "The sealed door is open"),
                 _ => ("", "")
             };
-            hud.ShowObjective(text, note, _progress.Placed, total);
+            hud.ShowObjective(text, note, _progress.Taken, _progress.Step is Step.FindPieces or Step.RestoreSeal ? TombProgress.PieceCount : 0);
         }
 
-        /// <summary>Sends the guiding light to the next useful place.</summary>
+        /// <summary>Inside an unsolved puzzle this gives a hint in words, elsewhere a light shows the way.</summary>
         public void Hint()
         {
             _hints++;
-            Vector3 target = _progress.Step switch
+            _stuck.Progress();
+            PuzzleRoom current = CurrentRoom();
+            Vector3 here = explorer.transform.position;
+            PuzzleRoom next = rooms.Where(r => !_progress.HasTaken(r.Kind)).OrderBy(r => Walk(here, r.Entrance)).FirstOrDefault();
+            if (_progress.Step is Step.FollowLight or Step.HearGuard) guide.Lead(Map, explorer.transform, storyteller.transform.position);
+            else if (_progress.Step == Step.EnterPortal) guide.Lead(Map, explorer.transform, portal.transform.position);
+            else if (next == null) guide.Lead(Map, explorer.transform, hall.position);
+            else if (current != null && current.Piece.IsVisible) hud.Say(null, "The piece is waiting on its pedestal.");
+            else if (current != null)
             {
-                Step.FollowLight or Step.HearGuard => storyteller.transform.position,
-                Step.FindTreasures => hands.Held != null ? hall.position : NearestTreasure(),
-                Step.FindScarab => barrelRoom.position,
-                Step.UsePlate => plateRoom.position,
-                _ => portal.transform.position
-            };
-            guide.Lead(Map, explorer.transform, target);
+                string hint = current.Hints.Next();
+                hud.Say($"Hint {current.Hints.Given} of {current.Hints.Total}", hint);
+            }
+            else guide.Lead(Map, explorer.transform, next.Entrance);
         }
 
-        private Vector3 NearestTreasure()
-        {
-            Cell here = TombGrid.ToCell(explorer.transform.position);
-            return _treasures.Where(t => !t.IsPlaced).Select(t => t.transform.position)
-                .OrderBy(p => Map.Path(here, TombGrid.ToCell(p)).Count).First();
-        }
+        private int Walk(Vector3 from, Vector3 to) => Map.Path(TombGrid.ToCell(from), TombGrid.ToCell(to)).Count;
 
-        private IEnumerator OpenDoor(StoneDoor door)
+        private IEnumerator OpenDoor()
         {
-            yield return new WaitForSeconds(1.2f);
-            door.Open();
+            yield return new WaitForSeconds(GreatHall.Seconds);
+            sealedDoor.Open();
         }
 
         private IEnumerator Leave()
@@ -298,7 +358,7 @@ namespace Pharaoh.Game
             hud.FadeTo(1f, 1.6f);
             yield return new WaitForSeconds(1.8f);
             LockMouse(false);
-            hud.ShowEnd($"You escaped in {(int)seconds / 60} min {(int)seconds % 60:00} s, with {_hints} {(_hints == 1 ? "hint" : "hints")} and {_progress.WrongTries} wrong {(_progress.WrongTries == 1 ? "try" : "tries")}.");
+            hud.ShowEnd($"You escaped in {(int)seconds / 60} min {(int)seconds % 60:00} s, with {_hints} {(_hints == 1 ? "hint" : "hints")} and {_mistakes} {(_mistakes == 1 ? "mistake" : "mistakes")}.");
         }
 
         public void Pause()

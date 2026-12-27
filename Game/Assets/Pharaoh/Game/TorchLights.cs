@@ -12,6 +12,9 @@ namespace Pharaoh.Game
         [SerializeField] private int shadowed = 3;
         [SerializeField] private float visibleDistance = 34f;
 
+        /// <summary>1 is normal. The awakening turns every fire up for a while.</summary>
+        public float Blaze { get; set; } = 1f;
+
         private float[] _strength;
         private float _nextSort;
 
@@ -22,7 +25,7 @@ namespace Pharaoh.Game
             for (int i = 0; i < lights.Length; i++)
             {
                 float flicker = Mathf.PerlinNoise(Time.time * 5.5f, i * 7.3f) * .30f + Mathf.PerlinNoise(Time.time * 17f, i * 3.1f) * .10f;
-                lights[i].intensity = _strength[i] * (.80f + flicker);
+                lights[i].intensity = _strength[i] * Blaze * (.80f + flicker);
             }
 
             if (Time.time < _nextSort) return;

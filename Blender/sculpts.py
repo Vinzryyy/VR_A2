@@ -527,6 +527,190 @@ def spear_head(p):
     return union(blade, rod(p, (0, .88, 0), (0, 1.05, 0), .019), .006)
 
 
+# ------------------------------------------------------------------ the puzzles of version 2
+def scale_stand(p):
+    d = union(box(p, (0, .06, 0), (.46, .06, .34), .015), box(p, (0, .16, 0), (.34, .05, .25), .015), .01)
+    d = union(d, turned(p, [(.18, .16), (.26, .10), (.34, .055), (1.0, .045), (1.65, .055), (1.72, .085), (1.80, .06)]), .015)
+    a = np.arctan2(p[..., 0], p[..., 2])
+    d = groove(d, (.5 + .5 * np.cos(a * 8)) * smoothstep(.34, .42, p[..., 1]) * smoothstep(1.62, 1.55, p[..., 1]), .007)
+    plume = ellipsoid(p, (0, 2.03, 0), (.085, .27, .022))
+    plume = groove(plume, .5 + .5 * np.cos((p[..., 1] - np.abs(p[..., 0]) * 1.4) * 2 * PI / .035), .004)
+    return union(d, plume, .02)
+
+
+def scale_arm(p):
+    """Origin at the pivot, arms along x."""
+    x = np.abs(p[..., 0])
+    q = p.copy()
+    q[..., 0] = x
+    d = chain(q, [(0, 0, .075), (.45, .05, .075), (.92, 0, .075)], [.045, .032, .024], .04)
+    d = union(d, ellipsoid(q, (.94, -.01, .075), (.035, .045, .035)), .015)
+    return union(d, rod(p, (0, 0, .02), (0, 0, .13), .085), .012)
+
+
+def scale_pan(p):
+    """Origin at the hook. The dish is .75 lower."""
+    d = turned(p, [(-.80, .05), (-.785, .20), (-.74, .285), (-.72, .295)])
+    d = cut(d, turned(p, [(-.765, .15), (-.73, .262), (-.70, .28)]), .004)
+    for i in range(3):
+        a = i * 2 * PI / 3 + PI / 6
+        d = union(d, cone(p, (0, 0, 0), (np.sin(a) * .28, -.725, np.cos(a) * .28), .0075, .0075), .004)
+    return union(d, ellipsoid(p, (0, -.005, 0), (.022, .03, .022)), .008)
+
+
+def heart(p):
+    """Heart amulet in the shape of a small jar, as the Egyptians carved it."""
+    d = turned(p, [(0, .06), (.03, .10), (.12, .150), (.20, .145), (.25, .085), (.275, .070), (.315, .090), (.325, .085)])
+    for s in (-1, 1):
+        d = union(d, ellipsoid(p, (s * .150, .175, 0), (.030, .045, .035)), .02)
+    return groove(d, (np.abs(p[..., 1] - .215) < .008) * 1.0, .006)
+
+
+def weight(p):
+    """Stone weight shaped like a resting duck, a real Egyptian weight."""
+    d = ellipsoid(p, (0, .085, 0), (.105, .090, .155))
+    d = both(d, .012 - p[..., 1])
+    d = union(d, chain(p, [(0, .12, .125), (0, .205, .115), (0, .215, .03)], [.034, .032, .034], .02), .025)
+    return union(d, cone(p, (0, .175, .0), (0, .165, -.055), .020, .010), .015)
+
+
+def crystal(p):
+    q = np.abs(p - v(0, .26, 0))
+    a = np.arctan2(p[..., 0], p[..., 2])
+    r = np.hypot(p[..., 0], p[..., 2]) * np.cos((a / (PI / 3) + .5) % 1 * (PI / 3) - PI / 6)
+    return np.maximum((r * 1.0 + q[..., 1] * .52 - .135) * .86, r - .10)
+
+
+def seal_table(p):
+    y, a = p[..., 1], np.arctan2(p[..., 0], p[..., 2])
+    d = turned(p, [(0, 1.10), (.10, 1.10), (.14, .82), (.60, .72), (.72, 1.30), (.76, 1.62), (.90, 1.64)])
+    d = groove(d, (.5 + .5 * np.cos(a * 20)) * smoothstep(.13, .20, y) * smoothstep(.72, .62, y), .03)
+    return cut(d, rod(p, (0, .815, 0), (0, 1.2, 0), 1.43), .008)
+
+
+# ------------------------------------------------------------------ the great halls
+KING = 3.9
+
+
+def king_body(p):
+    """Seated pharaoh, sculpted at human size and scaled up to ten metres."""
+    q = p / KING
+    y = q[..., 1]
+    d = union(box(q, (0, .10, .10), (.55, .10, .72), .015), box(q, (0, .56, -.26), (.46, .40, .36), .02), .01)
+    d = union(d, box(q, (0, 1.32, -.55), (.33, 1.02, .08), .015), .02)
+    # Throne side panels.
+    d = cut(d, box(q, (.47, .56, -.26), (.02, .30, .26), .005), .008)
+    d = cut(d, box(q, (-.47, .56, -.26), (.02, .30, .26), .005), .008)
+    for s in (-1, 1):
+        leg = union(cone(q, (s * .17, .92, .30), (s * .17, .62, .29), .125, .115), cone(q, (s * .17, .62, .29), (s * .17, .28, .31), .115, .078), .05)
+        leg = union(leg, ellipsoid(q, (s * .17, .97, .335), (.095, .085, .085)), .04)
+        foot = union(cone(q, (s * .17, .255, .30), (s * .175, .235, .62), .075, .048), box(q, (s * .175, .222, .50), (.075, .022, .19), .02), .03)
+        for i in range(5):
+            foot = union(foot, ellipsoid(q, (s * .175 + (i - 2) * .028, .232, .675 - abs(i - 2 + s * .8) * .010), (.0155, .020, .034)), .008)
+        d = union(d, union(leg, foot, .03), .015)
+    # Kilt over the lap, pleated towards the knees.
+    lap = box(q, (0, .955, .07), (.325, .125, .315), .10) + .006 * np.cos(q[..., 0] * 2 * PI / .042)
+    d = union(d, lap, .015)
+    d = union(d, box(q, (0, .80, .375), (.070, .24, .022), .010) + .003 * np.cos(y * 2 * PI / .05), .01)
+    torso = loft(q, [(.90, .25, .17, -.18), (1.08, .215, .15, -.18), (1.28, .245, .16, -.18), (1.48, .305, .17, -.185), (1.62, .30, .14, -.19), (1.72, .15, .11, -.19), (1.82, .10, .10, -.17)])
+    for s in (-1, 1):
+        torso = union(torso, ellipsoid(q, (s * .135, 1.47, -.055), (.135, .09, .055)), .05)
+        torso = union(torso, ellipsoid(q, (s * .335, 1.57, -.19), (.115, .115, .115)), .06)
+        arm = union(cone(q, (s * .365, 1.55, -.19), (s * .385, 1.17, -.15), .088, .072), cone(q, (s * .385, 1.17, -.15), (s * .225, 1.095, .21), .076, .048), .04)
+        arm = union(arm, box(q, (s * .205, 1.090, .29), (.058, .026, .088), .024), .03)
+        arm = cut(arm, box(q, (s * .176, 1.117, .33), (.0025, .012, .05), .001), .006)
+        arm = cut(arm, box(q, (s * .205, 1.117, .33), (.0025, .012, .05), .001), .006)
+        arm = cut(arm, box(q, (s * .234, 1.117, .33), (.0025, .012, .05), .001), .006)
+        torso = union(torso, arm, .025)
+    d = union(d, torso, .03)
+    # Face.
+    head = union(ellipsoid(q, (0, 1.985, -.10), (.130, .165, .145)), ellipsoid(q, (0, 1.895, -.035), (.092, .075, .085)), .06)
+    head = union(head, cone(q, (0, 1.70, -.16), (0, 1.88, -.13), .095, .085), .03)
+    head = union(head, cone(q, (0, 2.025, .038), (0, 1.952, .068), .014, .024), .020)
+    for s in (-1, 1):
+        head = union(head, ellipsoid(q, (s * .017, 1.947, .055), (.014, .011, .014)), .010)
+        head = cut(head, ellipsoid(q, (s * .050, 2.013, .050), (.040, .021, .022)), .022)
+        head = union(head, ellipsoid(q, (s * .050, 2.010, .026), (.030, .0135, .016)), .003)
+        head = union(head, chain(q, [(s * .018, 2.048, .044), (s * .055, 2.058, .034), (s * .098, 2.045, -.005)], [.006, .007, .005], .006), .006)
+        head = union(head, chain(q, [(s * .020, 1.998, .037), (s * .055, 1.993, .032), (s * .108, 2.000, -.015)], [.003, .0035, .003], .004), .003)
+        head = union(head, ellipsoid(q, (s * .066, 1.945, .012), (.034, .030, .030)), .03)
+        head = union(head, ellipsoid(q, (s * .142, 1.990, -.075), (.016, .046, .028), turn(0, s * .5, 0)), .012)
+    head = union(head, ellipsoid(q, (0, 1.905, .047), (.036, .0085, .015)), .006)
+    head = union(head, ellipsoid(q, (0, 1.889, .044), (.030, .0090, .015)), .003)
+    # Striped headcloth.
+    stripe = .0050 * np.cos(y * 2 * PI / .034)
+    cloth = loft(q, [(1.63, .235, .115, -.22), (1.74, .265, .135, -.21), (1.88, .245, .155, -.185), (2.02, .205, .170, -.155), (2.12, .165, .165, -.13), (2.19, .11, .12, -.13)]) - stripe
+    cloth = cut(cloth, ellipsoid(q, (0, 1.945, .055), (.128, .150, .165)), .015)
+    cloth = cut(cloth, box(q, (0, 1.72, .04), (.085, .14, .16), .04), .015)
+    for s in (-1, 1):
+        cloth = union(cloth, box(q, (s * .155, 1.585, -.028), (.056, .185, .030), .014, turn(-.10, 0, s * -.04)) - stripe * .8, .015)
+    return union(d, union(head, cloth, .006), .012) * KING
+
+
+def king_gold(p):
+    q = p / KING
+    y = q[..., 1]
+    crown = loft(q, [(2.115, .168, .168, -.13), (2.20, .172, .170, -.135), (2.34, .150, .150, -.145), (2.50, .095, .095, -.155), (2.60, .062, .062, -.158), (2.655, .070, .070, -.158), (2.685, .040, .040, -.158)])
+    band_ = loft(q, [(2.085, .172, .172, -.128), (2.128, .176, .176, -.128)])
+    d = union(crown, band_, .006)
+    snake = chain(q, [(0, 2.10, .050), (0, 2.150, .078), (0, 2.205, .068), (0, 2.235, .092)], [.016, .024, .018, .012], .015)
+    d = union(d, union(snake, ellipsoid(q, (0, 2.165, .076), (.036, .042, .012)), .012), .01)
+    beard = loft(q, [(1.625, .030, .026, .018), (1.70, .036, .030, .010), (1.80, .028, .026, .0), (1.852, .022, .022, -.002)]) + .003 * np.cos(y * 2 * PI / .026)
+    d = union(d, beard)
+    torso = loft(q, [(1.28, .245, .16, -.18), (1.48, .305, .17, -.185), (1.62, .30, .14, -.19), (1.72, .15, .11, -.19), (1.82, .10, .10, -.17)])
+    zone = np.hypot(q[..., 0], (y - 1.74) * 1.05)
+    rings = .5 + .5 * np.cos(zone * 2 * PI / .040)
+    d = union(d, both(both(torso - .034 - rings * .006, zone - .285), .02 - q[..., 2] - .20))
+    for s in (-1, 1):
+        d = union(d, ring(q, (s * .372, 1.40, -.178), .086, .014))
+        d = union(d, ring(q, (s * .272, 1.117, .105), .057, .012, (1, 1), turn(1.45, s * .35, 0)))
+    return d * KING
+
+
+def great_column(p):
+    """Papyrus column, 13.8 metres, with carved rings and an open flower for a capital."""
+    y, a = p[..., 1], np.arctan2(p[..., 0], p[..., 2])
+    d = loft(p, [(0, 1.40, 1.40, 0), (.42, 1.40, 1.40, 0), (.55, 1.28, 1.28, 0)])
+    shaft = loft(p, [(.45, .86, .86, 0), (1.1, 1.06, 1.06, 0), (3.0, 1.08, 1.08, 0), (9.6, .92, .92, 0), (10.2, .90, .90, 0)])
+    leaf = np.abs(((a * 8 / (2 * PI)) % 1) - .5) * 2
+    shaft = shaft - .05 * smoothstep(0, .25, (2.5 - leaf * 1.6) - y) * smoothstep(.5, .7, y)
+    flute = np.abs(np.cos(a * 8)) ** .6
+    shaft = shaft + (1 - flute) * .07 * smoothstep(6.3, 6.5, y) * smoothstep(9.5, 9.3, y)
+    for h, w in ((3.0, .10), (3.3, .05), (6.05, .05), (6.3, .10), (9.55, .06), (9.75, .06), (9.95, .06), (10.15, .06)):
+        shaft = union(shaft, loft(p, [(h - w, 1.16 - h * .017, 1.16 - h * .017, 0), (h + w, 1.16 - h * .017, 1.16 - h * .017, 0)]), .03)
+    # Shallow panels with signs in the middle zone.
+    panel = np.abs(((a * 6 / (2 * PI)) % 1) - .5) * 2
+    shaft = shaft + .045 * smoothstep(.80, .74, panel) * smoothstep(3.5, 3.56, y) * smoothstep(5.86, 5.80, y)
+    u, w = (((a * 6 / (2 * PI)) % 1) - .5) * 1.05, y - 4.66
+    sign = np.minimum(np.abs(np.hypot(u / .75, w - .52) - .24) - .055, np.minimum(np.maximum(np.abs(u) - .06, np.abs(w + .30) - .56), np.maximum(np.abs(u) - .27, np.abs(w - .16) - .055)))
+    shaft = shaft - .055 * smoothstep(.02, -.02, sign)
+    d = union(d, shaft, .03)
+    petal = np.abs(np.cos(a * 8)) ** .5
+    bell = loft(p, [(10.2, .92, .92, 0), (10.8, .98, .98, 0), (11.6, 1.20, 1.20, 0), (12.3, 1.62, 1.62, 0), (12.62, 1.74, 1.74, 0), (12.70, 1.55, 1.55, 0)])
+    bell = bell + (1 - petal) * .09 * smoothstep(10.3, 10.8, y) * smoothstep(12.6, 12.2, y)
+    d = union(d, bell, .02)
+    return union(d, box(p, (0, 13.25, 0), (1.05, .60, 1.05), .03), .03)
+
+
+def winged_sun(p):
+    """Sun disc with two cobras and spread wings, seven metres wide."""
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    t = np.clip((x - .45) / 3.05, 0, 1)
+    top, low = .46 + .20 * np.sin(PI * t) - .10 * t, -.62 + .92 * t ** 1.7
+    flat = np.maximum(np.maximum(y - top, low - y), np.maximum(x - 3.5, .3 - x)) * .75
+    down = np.clip((top - y) / np.maximum(top - low, .05), 0, 1)
+    count = np.where(down < .30, 26, np.where(down < .58, 19, 13))
+    edge = np.abs(((t * count + down * 1.4) % 1) - .5) * 2
+    relief = .115 - .040 * (down > .30) - .035 * (down > .58) + .030 * np.sqrt(np.maximum(1 - edge ** 2, 0))
+    wings = np.maximum(flat, np.maximum(z - relief, -.10 - z) * .6)
+    d = union(wings, ellipsoid(p, (0, .02, .06), (.70, .70, .30)), .02)
+    d = union(d, ring(p, (0, .02, .10), .74, .055, (1, 1), turn(PI / 2)), .02)
+    q = np.stack([x, y, z], -1)
+    snake = chain(q, [(.30, -.62, .10), (.66, -.70, .14), (.92, -.42, .18), (.88, -.10, .24), (.98, .10, .36)], [.05, .07, .10, .085, .055], .06)
+    snake = union(snake, ellipsoid(q, (.89, -.20, .22), (.16, .24, .05)), .05)
+    return union(d, snake, .02)
+
+
 def piece(material, field, box_, triangles, voxel):
     return Piece(material, field, box_[0], box_[1], triangles, voxel)
 
@@ -555,6 +739,16 @@ MODELS = {
     'Mug': [piece('clay', mug, ((-.06, -.005, -.06), (.095, .125, .06)), 1600, .0024)],
     'Door': [piece('stone', door, ((-1.84, -.02, -.24), (1.84, 4.44, .30)), 26000, .016)],
     'Scarab': [piece('gold', scarab, ((-.18, -.005, -.21), (.18, .115, .20)), 5000, .0034)],
+    'ScaleStand': [piece('gold', scale_stand, ((-.48, -.01, -.36), (.48, 2.39, .36)), 7000, .0085)],
+    'ScaleArm': [piece('gold', scale_arm, ((-1.0, -.10, .0), (1.0, .11, .15)), 2600, .0055)],
+    'ScalePan': [piece('bronze', scale_pan, cube(.31, -.82, .04), 3600, .0052)],
+    'Heart': [piece('basalt', heart, ((-.19, -.005, -.17), (.19, .34, .17)), 2600, .0042)],
+    'Weight': [piece('basalt', weight, ((-.12, .0, -.17), (.12, .26, .17)), 1800, .0040)],
+    'Crystal': [piece('crystal', crystal, cube(.12, -.01, .53), 500, .006)],
+    'SealTable': [piece('stone', seal_table, cube(1.68, -.02, .93), 9000, .016)],
+    'Colossus': [piece('stone', king_body, ((-2.2, -.05, -2.5), (2.2, 9.3, 3.3)), 60000, .036), piece('gold', king_gold, ((-1.9, 4.2, -1.5), (1.9, 10.55, 1.3)), 24000, .026)],
+    'GreatColumn': [piece('stone', great_column, cube(1.80, -.04, 13.9), 30000, .042)],
+    'WingedSun': [piece('gold', winged_sun, ((-3.6, -.95, -.14), (3.6, .85, .50)), 26000, .017)],
     'Skull': [piece(BONE, skull, ((-.10, -.02, -.12), (.10, .23, .12)), 5200, .0026)],
     'Jaw': [piece(BONE, jaw, ((-.08, -.11, -.02), (.08, .02, .11)), 1800, .0025)],
     'Ribs': [piece(BONE, ribs, ((-.20, -.04, -.14), (.20, .54, .12)), 9000, .0036)],

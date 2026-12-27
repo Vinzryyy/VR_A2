@@ -8,6 +8,6 @@ namespace Pharaoh.Game
         [SerializeField, TextArea] private string text;
 
         public string Text => text;
-        public override string Prompt(Hands hands) => "Read the inscription";
+        public override string Prompt => "Read the inscription";
     }
 }

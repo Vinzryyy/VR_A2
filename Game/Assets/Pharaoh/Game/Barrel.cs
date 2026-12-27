@@ -13,7 +13,7 @@ namespace Pharaoh.Game
         private bool _open;
 
         public Sign Sign => sign;
-        public override string Prompt(Hands hands) => _open ? null : "Tip the barrel over";
+        public override string Prompt => _open ? null : "Tip the barrel over";
 
         public void Tip()
         {

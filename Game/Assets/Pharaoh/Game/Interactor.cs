@@ -6,11 +6,10 @@ namespace Pharaoh.Game
     public sealed class Interactor : MonoBehaviour
     {
         [SerializeField] private Transform head;
-        [SerializeField] private Hands hands;
         [SerializeField] private float reach = 2.7f;
 
         public Interactable Target { get; private set; }
-        public string Prompt => Target != null ? Target.Prompt(hands) : null;
+        public string Prompt => Target != null ? Target.Prompt : null;
 
         private void Update() => Target = Look();
 
@@ -19,7 +18,7 @@ namespace Pharaoh.Game
             var ray = new Ray(head.position, head.forward);
             if (!Physics.Raycast(ray, out RaycastHit hit, reach) && !Physics.SphereCast(ray, .12f, out hit, reach)) return null;
             var found = hit.collider.GetComponentInParent<Interactable>();
-            return found != null && found.Prompt(hands) != null ? found : null;
+            return found != null && found.Prompt != null ? found : null;
         }
 
         public void UseTarget()

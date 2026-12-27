@@ -18,6 +18,15 @@
 .key { -unity-font-definition: url("../Art/Fonts/Archivo-Bold.ttf"); width: 40px; height: 40px; padding: 0; margin: 0 8px 0 0; -unity-text-align: middle-center; font-size: 22px; color: #1a120a; background-color: #f0c56a; border-radius: 6px; }
 .prompt { font-size: 27px; margin: 0; padding: 4px 16px; background-color: rgba(10, 6, 3, 0.62); border-radius: 4px; text-shadow: 0 2px 6px rgba(0, 0, 0, 1); }
 
+.place { position: absolute; left: 0; right: 0; top: 24%; -unity-text-align: middle-center; -unity-font-definition: url("../Art/Fonts/Archivo-Bold.ttf"); font-size: 92px; color: #ffe9b8; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.75); opacity: 0; letter-spacing: 2px; transition: opacity 1.4s ease-in-out, letter-spacing 5s ease-out; }
+.place-open { opacity: 1; letter-spacing: 14px; }
+
+.notes { position: absolute; right: 56px; top: 50px; width: 620px; padding: 26px 34px; background-color: rgba(226, 200, 150, 0.95); border-radius: 4px; translate: 720px 0; opacity: 0; transition: translate 0.28s ease-out-cubic, opacity 0.2s; }
+.notes-open { translate: 0 0; opacity: 1; }
+.notes-title { -unity-font-definition: url("../Art/Fonts/Archivo-Bold.ttf"); font-size: 32px; color: #3a2410; margin: 0 0 12px 0; padding: 0; }
+.note-line { font-size: 23px; color: #3a2410; white-space: normal; margin: 0 0 13px 0; padding: 0; }
+.noted { position: absolute; right: 56px; bottom: 60px; padding: 10px 20px 14px 20px; background-color: rgba(10, 6, 3, 0.62); border-radius: 4px; transition: opacity 0.3s; }
+
 .caption-box { position: absolute; left: 22%; right: 22%; bottom: 84px; align-items: center; padding: 22px 36px; background-color: rgba(10, 6, 3, 0.72); border-radius: 4px; transition: opacity 0.25s; }
 .speaker { -unity-font-definition: url("../Art/Fonts/Archivo-Bold.ttf"); font-size: 23px; color: #ffc65c; padding: 0; margin: 0 0 6px 0; }
 .caption { font-size: 28px; white-space: normal; -unity-text-align: middle-center; padding: 0; margin: 0; }

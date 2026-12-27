@@ -15,6 +15,7 @@ namespace Pharaoh.Game
         [SerializeField] private AudioSource voice;
         [SerializeField] private AudioClip[] rattles;
         [SerializeField] private float greetDistance = 4.2f;
+        [SerializeField] private bool givesClues;
 
         private Quaternion _chestRest, _jawRest;
         private Transform _watched;
@@ -24,6 +25,9 @@ namespace Pharaoh.Game
 
         /// <summary>Raised for each new line: the guard and what it says.</summary>
         public event Action<Guard, string> Spoke;
+
+        /// <summary>Everything after the greeting of such a guard is worth writing down.</summary>
+        public bool IsClue(string line) => givesClues && line != lines[0];
 
         public string Title => title;
         public bool HasSaidEverything { get; private set; }
@@ -35,7 +39,7 @@ namespace Pharaoh.Game
             _seed = transform.position.x * 3.1f + transform.position.z;
         }
 
-        public override string Prompt(Hands hands) => _talk > 0f ? null : $"Talk to {title}";
+        public override string Prompt => _talk > 0f ? null : _greeted && !HasSaidEverything ? $"{char.ToUpper(title[0])}{title[1..]} has more to say" : $"Talk to {title}";
 
         public void Watch(Transform target) => _watched = target;
 

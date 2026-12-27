@@ -7,6 +7,14 @@
             <ui:VisualElement name="pips" class="pips" />
             <ui:Label name="note" class="note" />
         </ui:VisualElement>
+        <ui:Label name="place" class="place" picking-mode="Ignore" />
+        <ui:VisualElement name="notes" class="notes" picking-mode="Ignore">
+            <ui:Label text="Notes" class="notes-title" />
+            <ui:VisualElement name="notes-list" />
+        </ui:VisualElement>
+        <ui:VisualElement name="noted" class="noted hidden" picking-mode="Ignore">
+            <ui:Label text="Written down. Tab opens your notes" class="note" />
+        </ui:VisualElement>
         <ui:VisualElement name="prompt-box" class="prompt-box hidden" picking-mode="Ignore">
             <ui:Label text="E" class="key" />
             <ui:Label name="prompt" class="prompt" />
@@ -20,7 +28,7 @@
         <ui:VisualElement class="title-block">
             <ui:Label text="The Curse" class="title-line" />
             <ui:Label text="of Pharaoh" class="title-line" />
-            <ui:Label text="Five treasures, nine barrels, one way out." class="tagline" />
+            <ui:Label text="Five puzzles, one broken seal, one way out." class="tagline" />
             <ui:Button name="start" text="Enter the tomb" class="button button-main" />
             <ui:Button name="quit" text="Quit" class="button" />
         </ui:VisualElement>

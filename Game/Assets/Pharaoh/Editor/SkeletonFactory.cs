@@ -48,7 +48,7 @@ namespace Pharaoh.EditorTools
             body.center = Vector3.up * (body.height / 2f);
             AudioSource voice = TombProps.Sound(skull, null, .8f, 12f, false);
             var guard = root.gameObject.AddComponent<Guard>();
-            AssetKit.Set(guard, ("title", title), ("lines", lines), ("chest", chest), ("skull", skull), ("jaw", jaw), ("eyes", eyes), ("voice", voice), ("rattles", _rattles));
+            AssetKit.Set(guard, ("title", title), ("lines", lines), ("chest", chest), ("skull", skull), ("jaw", jaw), ("eyes", eyes), ("voice", voice), ("rattles", _rattles), ("givesClues", lines.Length == 2));
             return guard;
         }
 

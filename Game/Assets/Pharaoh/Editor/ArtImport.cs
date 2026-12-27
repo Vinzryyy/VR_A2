@@ -7,10 +7,14 @@ namespace Pharaoh.EditorTools
     {
         private bool IsOurs => assetPath.StartsWith(AssetKit.Root + "Art/");
 
+        // Raise this when a rule below changes, so Unity imports everything again.
+        public override uint GetVersion() => 2;
+
         private void OnPreprocessModel()
         {
             if (!IsOurs) return;
             var importer = (ModelImporter)assetImporter;
+            importer.bakeAxisConversion = true;
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
             importer.animationType = ModelImporterAnimationType.None;
             importer.importTangents = ModelImporterTangents.CalculateMikk;

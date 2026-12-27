@@ -9,7 +9,7 @@ namespace Pharaoh.Game
         public event Action<Interactable> Used;
 
         /// <summary>What using it would do now, or null when there is nothing to do.</summary>
-        public abstract string Prompt(Hands hands);
+        public abstract string Prompt { get; }
 
         public void Use() => Used?.Invoke(this);
     }

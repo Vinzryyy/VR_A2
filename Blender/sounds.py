@@ -70,3 +70,84 @@ for _ in range(150):
 save('fire', band(6, 60, 700) * .28 + crackle * .5, .7)
 t = times(8)
 save('portal', sum(np.sin(2 * np.pi * f * t + np.sin(2 * np.pi * t * k / 8) * 2) * a for f, a, k in ((110, 1, 3), (165, .7, 5), (220, .5, 2), (330, .3, 7))) * .3 + band(8, 400, 3000) * .22, .6)
+
+
+# ------------------------------------------------------------------ music of the great hall
+def echo(x, seconds, wet, loop=False):
+    """A stone hall: noise that dies away, convolved with the sound."""
+    n = int(R * seconds)
+    tail = rng.normal(size=n) * np.exp(-np.arange(n) / R * 6.9 / seconds)
+    tail = np.convolve(tail, np.ones(6) / 6, 'same')
+    size = len(x) if loop else len(x) + n
+    y = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(tail, size), size)[:len(x)]
+    return x + y / np.abs(y).max() * np.abs(x).max() * wet
+
+
+def tone(f, seconds, kind):
+    """One held note. Strings are bright, the choir sings 'ah', brass opens up while it grows."""
+    t = times(seconds)
+    grow = np.clip(t / (seconds * .55), 0, 1)
+    x = np.zeros_like(t)
+    for detune in (-.0035, 0, .0041):
+        wave_ = 2 * np.pi * f * (1 + detune) * t + .012 * f / 5 * np.sin(2 * np.pi * 5.1 * t + detune * 900)
+        for k in range(1, 26):
+            h = f * k
+            if h > 6500:
+                break
+            if kind == 'choir':
+                a = sum(g * np.exp(-((h - c) / w) ** 2) for c, w, g in ((650, 160, 1), (1080, 190, .55), (2650, 350, .16))) + .5 * (k == 1)
+            elif kind == 'brass':
+                a = np.exp(-h / (250 + 1500 * grow)) * 1.2
+            else:
+                a = np.exp(-h / 1300) / k ** .6
+            x += a * np.sin(wave_ * k + k * k * 1.7 + detune * 7000)
+    return x
+
+
+def shape(x, attack, release):
+    t = np.arange(len(x)) / R
+    return x * np.clip(t / attack, 0, 1) ** 1.5 * np.clip((len(x) / R - t) / release, 0, 1) ** 1.2
+
+
+def drum(size=1.0):
+    t = times(2.2)
+    return np.sin(2 * np.pi * (46 * t + 5.5 * (1 - np.exp(-t * 16)))) * np.exp(-t * 3.2) + band(2.2, 90, 900) * np.exp(-t * 26) * .5 * size
+
+
+def put(track, at, x, volume, loop=True):
+    i = (int(at * R) + np.arange(len(x))) % len(track) if loop else int(at * R) + np.arange(len(x))
+    keep = i < len(track)
+    np.add.at(track, i[keep], x[keep] / np.abs(x).max() * volume)
+
+
+D = 73.416
+def note(step):
+    return D * 2 ** (step / 12)
+
+
+# Hijaz on D: a slow procession of eight bars.
+track = np.zeros(R * 40)
+for i, chord in enumerate(((0, 7, 12), (0, 7, 12), (1, 8, 13), (0, 7, 12), (5, 12, 17), (3, 10, 15), (1, 8, 13), (0, 7, 12))):
+    for j, step in enumerate(chord):
+        put(track, i * 5 - .6, shape(tone(note(step), 6.4, 'strings'), 1.6, 1.8), (.34, .20, .17)[j])
+    put(track, i * 5 - .4, shape(tone(note(chord[2] + 12), 6.2, 'choir'), 1.8, 2.0), .15)
+    put(track, i * 5, drum(), .55)
+    put(track, i * 5 + 3.75, drum(.6), .22)
+for at, step, hold in ((10, 19, 3.2), (12.5, 20, 1.6), (13.75, 19, 1.6), (15, 16, 4.5), (20, 17, 2.6), (22.5, 19, 2.6), (25, 22, 3), (27.5, 20, 2.6), (30, 19, 2.4), (32, 17, 1.6), (33.25, 16, 1.8), (34.6, 13, 1.4), (35.6, 12, 4.4)):
+    put(track, at, shape(tone(note(step + 12), hold + .8, 'choir'), .5, 1.0), .20)
+save('hall', echo(track, 4.0, .75, True), .8)
+
+
+def fanfare(seconds, chords, hits):
+    track = np.zeros(int(R * seconds))
+    for at, hold, steps in chords:
+        for step in steps:
+            put(track, at, shape(tone(note(step), hold, 'brass'), .35, hold * .45), .24, False)
+            put(track, at, shape(tone(note(step + 12), hold, 'choir'), .6, hold * .5), .13, False)
+    for at, volume in hits:
+        put(track, at, drum(1.4), volume, False)
+    return echo(track, 4.5, .8) * np.minimum(1, (seconds - times(seconds)) / 2.5)
+
+
+save('arrive', fanfare(10, ((0, 3.4, (0, 7, 12)), (2.6, 6.4, (0, 7, 12, 16, 19))), ((0, .7), (2.6, 1))), .9)
+save('awaken', fanfare(15, ((0, 3, (0, 7, 12)), (2.4, 3, (1, 8, 13, 17)), (4.8, 3, (3, 10, 15, 19)), (7.2, 7.6, (0, 7, 12, 16, 19, 24))), ((0, .7), (2.4, .75), (4.8, .8), (6.6, .5), (6.9, .6), (7.2, 1.2))), .92)

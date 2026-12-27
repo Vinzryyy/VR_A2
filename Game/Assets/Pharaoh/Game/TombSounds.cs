@@ -7,9 +7,18 @@ namespace Pharaoh.Game
     {
         [SerializeField] private AudioSource source;
         [SerializeField] private AudioClip[] steps;
-        [SerializeField] private AudioClip take, place, wrong, wood, reveal;
+        [SerializeField] private AudioClip take, place, wrong, wood, reveal, arrive, awaken;
+        [SerializeField] private AudioSource music;
 
         private int _lastStep;
+
+        /// <summary>How loud the music of the hall should be. It glides there.</summary>
+        public float Music { get; set; }
+
+        private void Update() => music.volume = Mathf.MoveTowards(music.volume, Music, Time.unscaledDeltaTime * .16f);
+
+        public void Arrive() => source.PlayOneShot(arrive, .85f);
+        public void Awaken() => source.PlayOneShot(awaken, 1f);
 
         public void Step()
         {

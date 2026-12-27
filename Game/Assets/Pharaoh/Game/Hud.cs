@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -9,8 +11,8 @@ namespace Pharaoh.Game
     {
         [SerializeField] private UIDocument document;
 
-        private VisualElement _root, _title, _play, _pause, _end, _captionBox, _objectiveBox, _promptBox, _dot, _fade, _pips;
-        private Label _objective, _note, _prompt, _speaker, _caption, _result;
+        private VisualElement _root, _title, _play, _pause, _end, _captionBox, _objectiveBox, _promptBox, _dot, _fade, _pips, _notesBox, _notesList, _noted;
+        private Label _objective, _note, _prompt, _speaker, _caption, _result, _place;
         private Button _start;
         private float _captionLeft, _fadeTarget = 0f, _fadeNow = 1f, _fadeSpeed = .7f;
 
@@ -26,6 +28,8 @@ namespace Pharaoh.Game
             (_dot, _fade, _pips) = (Find<VisualElement>("dot"), Find<VisualElement>("fade"), Find<VisualElement>("pips"));
             (_objective, _note, _prompt) = (Find<Label>("objective"), Find<Label>("note"), Find<Label>("prompt"));
             (_speaker, _caption, _result) = (Find<Label>("speaker"), Find<Label>("caption"), Find<Label>("result"));
+            _place = Find<Label>("place");
+            (_notesBox, _notesList, _noted) = (Find<VisualElement>("notes"), Find<VisualElement>("notes-list"), Find<VisualElement>("noted"));
             _start = Find<Button>("start");
             _start.clicked += () => Started?.Invoke();
             Find<Button>("resume").clicked += () => Resumed?.Invoke();
@@ -100,6 +104,39 @@ namespace Pharaoh.Game
             _caption.text = text;
             _captionBox.RemoveFromClassList("hidden");
             _captionLeft = Mathf.Clamp(text.Length * .065f, 3f, 14f);
+        }
+
+        public void ToggleNotes(IReadOnlyList<string> notes)
+        {
+            _notesBox.ToggleInClassList("notes-open");
+            FillNotes(notes);
+        }
+
+        /// <summary>A short sign that a clue was written down.</summary>
+        public void ShowNoted(IReadOnlyList<string> notes)
+        {
+            FillNotes(notes);
+            _noted.RemoveFromClassList("hidden");
+            _noted.schedule.Execute(() => _noted.AddToClassList("hidden")).StartingIn(3500);
+        }
+
+        private void FillNotes(IReadOnlyList<string> notes)
+        {
+            _notesList.Clear();
+            foreach (string note in notes.DefaultIfEmpty("Nothing yet. Guards and inscriptions fill these pages."))
+            {
+                var line = new Label(note);
+                line.AddToClassList("note-line");
+                _notesList.Add(line);
+            }
+        }
+
+        /// <summary>The name of a place, large across the screen, for a few seconds.</summary>
+        public void ShowPlace(string text)
+        {
+            _place.text = text;
+            _place.AddToClassList("place-open");
+            _place.schedule.Execute(() => _place.RemoveFromClassList("place-open")).StartingIn(4200);
         }
 
         public void FadeTo(float value, float seconds) => (_fadeTarget, _fadeSpeed) = (value, 1f / seconds);

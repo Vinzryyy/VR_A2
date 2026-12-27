@@ -32,6 +32,11 @@ namespace Pharaoh.Game
             _explorer = FindAnyObjectByType<Explorer>();
             _interactor = FindAnyObjectByType<Interactor>();
 
+            foreach (PuzzleRoom room in FindObjectsByType<PuzzleRoom>())
+                room.Moved += (_, outcome) =>
+                {
+                    if (outcome == Outcome.Wrong) Debug.Log($"SHOT wrong {room.Kind} at {_explorer.transform.position}, time {Time.time:0.00}");
+                };
             yield return new WaitForSeconds(3f);
             yield return Shot("title");
             _game.Play();
@@ -39,102 +44,238 @@ namespace Pharaoh.Game
             yield return new WaitForSeconds(3f);
             yield return Shot("start");
             float began = Time.realtimeSinceStartup, frames = Time.frameCount;
-            Time.timeScale = 4f;
+            Time.timeScale = 6f;
+
+            yield return Walk(TombGrid.ToWorld(new Cell(8, 7)) + Vector3.right * 3.4f);
+            Time.timeScale = 1f;
+            yield return Face(new Vector3(54f, 5.4f, -28f));
+            yield return new WaitForSeconds(1.2f);
+            yield return Shot("hall");
+            yield return Face(new Vector3(50f, 7.6f, -23f));
+            yield return Shot("colossus");
+            yield return Walk(TombGrid.ToWorld(new Cell(10, 7)) + Vector3.forward * 2f);
+            yield return Face(new Vector3(51f, 7.4f, -23.2f));
+            yield return Shot("king");
+            Time.timeScale = 6f;
 
             Guard[] guards = FindObjectsByType<Guard>();
             Guard teller = guards.First(g => g.Title == "the bone man");
-            yield return Walk(TombGrid.ToWorld(new Cell(4, 7)));
-            yield return Shot("crossroad");
-            foreach (string name in new[] { "the right guard", "Bob", "Gater", "Freya" }) yield return Portrait(guards.First(g => g.Title == name));
             yield return Walk(teller.transform.position + teller.transform.forward * 1.9f);
             yield return Face(teller.transform.position + Vector3.up);
             yield return Shot("storyteller");
-            while (_game.Progress.Step < Step.FindTreasures)
+            while (_game.Progress.Step < Step.FindPieces)
             {
                 yield return new WaitForSeconds(5.2f);
                 yield return Use(teller, 1.1f);
             }
 
-            bool triedWrong = false;
-            foreach (Treasure treasure in FindObjectsByType<Treasure>().OrderBy(t => t.Kind))
-            {
-                Vector3 front = treasure.transform.position + treasure.transform.forward * 1.5f;
-                yield return Walk(front);
-                yield return Face(treasure.transform.position + Vector3.up * .3f);
-                yield return Shot(treasure.Kind.ToString());
-                yield return Use(treasure, .3f);
-                Pedestal[] pedestals = FindObjectsByType<Pedestal>();
-                if (!triedWrong)
-                {
-                    triedWrong = true;
-                    yield return Offer(pedestals.First(p => p.Answer != treasure.Kind));
-                    Debug.Log($"SHOT wrong tries {_game.Progress.WrongTries}");
-                }
-
-                yield return Offer(pedestals.First(p => p.Answer == treasure.Kind));
-                Debug.Log($"SHOT placed {_game.Progress.Placed}");
-            }
-
-            yield return Shot("hall-open");
-            yield return new WaitForSeconds(5f);
-            yield return Walk(TombGrid.ToWorld(new Cell(15, 7)));
-            var inscription = FindAnyObjectByType<Inscription>();
-            yield return Face(inscription.transform.position + Vector3.up * 1.6f);
-            yield return Shot("anubis");
-            yield return Walk(inscription.transform.position + inscription.transform.forward * 2.2f);
-            yield return Use(inscription, .8f);
-            yield return Shot("inscription");
-
-            foreach (Sign sign in new[] { Sign.Eye, TombProgress.BarrelAnswer })
-            {
-                Barrel barrel = FindObjectsByType<Barrel>().First(b => b.Sign == sign);
-                Vector3 place = barrel.transform.position;
-                yield return Walk(TombGrid.ToWorld(new Cell(17, 11)) + Vector3.forward);
-                if (sign == Sign.Eye) yield return Face(TombGrid.ToWorld(new Cell(17, 13)) + Vector3.up * .5f);
-                if (sign == Sign.Eye) yield return Shot("barrels");
-                Vector3 aisle = place + new Vector3(1.55f, 0f, 1.2f);
-                yield return Follow(new[] { new Vector3(aisle.x, 0f, TombGrid.ToWorld(new Cell(17, 11)).z + 1f), aisle, place + Vector3.forward * 1.2f });
-                yield return Use(barrel, .5f);
-                if (sign == TombProgress.BarrelAnswer) yield return Shot("scarab");
-                yield return Follow(new[] { aisle, new Vector3(aisle.x, 0f, TombGrid.ToWorld(new Cell(17, 11)).z + 1f) });
-            }
-
-            foreach (Sign sign in new[] { Sign.Cobra, TombProgress.PlateAnswer })
-            {
-                PressurePlate plate = FindObjectsByType<PressurePlate>().First(p => p.Sign == sign);
-                yield return Walk(plate.transform.position + Vector3.back * 1.3f);
-                yield return Use(plate, 0f);
-                yield return Shot("plate");
-                yield return new WaitForSeconds(1.5f);
-            }
-
-            yield return new WaitForSeconds(5f);
-            yield return Walk(TombGrid.ToWorld(new Cell(17, 3)));
-            var portal = FindAnyObjectByType<Portal>();
-            yield return Face(portal.transform.position + Vector3.up * .2f);
-            yield return Shot("portal");
+            yield return Flames();
+            yield return Beam();
+            yield return Scale();
+            yield return River();
+            yield return Barrels();
+            yield return Seal();
             float fps = (Time.frameCount - frames) / (Time.realtimeSinceStartup - began);
+
+            yield return Follow(new[] { TombGrid.ToWorld(new Cell(9, 7)) });
+            yield return Face(new Vector3(54f, 5.4f, -28f));
+            yield return new WaitForSeconds(5f);
+            yield return Shot("awakening");
+            yield return Face(new Vector3(51f, 7.4f, -23.2f));
+            yield return Shot("eyes");
+            yield return new WaitForSeconds(9f);
+            yield return Follow(new[] { new Vector3(41f, 0f, -30.6f), new Vector3(46.6f, 0f, -29f) });
+            yield return Walk(TombGrid.ToWorld(new Cell(15, 7)));
+            var portal = FindAnyObjectByType<Portal>();
+            yield return Face(portal.transform.position + Vector3.up * 1.2f);
+            yield return Shot("portal");
             yield return Walk(portal.transform.position);
-            yield return new WaitForSeconds(4f);
+            yield return new WaitForSeconds(6f);
             yield return Shot("end");
-            Debug.Log($"SHOT finished {_game.Progress.Step} wrong {_game.Progress.WrongTries} fps {fps:0}");
+            Debug.Log($"SHOT finished {_game.Progress.Step} mistakes {_game.Mistakes} fps {fps:0}");
             Application.Quit();
         }
 
-        private IEnumerator Portrait(Guard guard)
+        private static T Room<T>() where T : PuzzleRoom => FindAnyObjectByType<T>();
+
+        private IEnumerator Take(PuzzleRoom room)
         {
-            yield return Walk(guard.transform.position + guard.transform.forward * 1.7f);
-            yield return Face(guard.transform.position + Vector3.up * .95f);
-            yield return Shot(guard.Title);
+            yield return new WaitForSeconds(2f);
+            Piece piece = room.Piece;
+            yield return Face(piece.transform.position + Vector3.up * 1.25f);
+            yield return Shot($"piece-{room.Kind}");
+            yield return Use(piece, 1.25f);
+            Debug.Log($"SHOT taken {_game.Progress.Taken} {room.Kind}, mistakes so far {_game.Mistakes}");
         }
 
-        private IEnumerator Offer(Pedestal pedestal)
+        private static Vector3 Front(Component item, float distance) => item.transform.position + item.transform.forward * distance;
+
+        private IEnumerator Flames()
         {
-            Vector3 place = pedestal.transform.position;
-            yield return Walk(place + pedestal.transform.forward * 1.5f);
-            yield return Use(pedestal, .7f);
-            yield return Shot($"offer-{pedestal.Answer}");
-            yield return new WaitForSeconds(1f);
+            var room = Room<FlameRoom>();
+            yield return Walk(room.Entrance);
+            yield return Face(room.transform.position + Vector3.up);
+            yield return Shot("flames");
+            FlameBowl[] bowls = room.GetComponentsInChildren<FlameBowl>();
+            // One mistake on purpose: the first right, the second wrong.
+            foreach (Sign sign in new[] { FlamePuzzle.Order[0], FlamePuzzle.Order[3] }.Concat(FlamePuzzle.Order))
+            {
+                FlameBowl bowl = bowls.First(b => b.Sign == sign);
+                yield return Follow(new[] { room.Entrance, Front(bowl, 1.5f) });
+                yield return Use(bowl, .8f);
+            }
+
+            yield return Follow(new[] { room.Entrance, Front(room.Piece, 1.5f) });
+            yield return Take(room);
+        }
+
+        private IEnumerator Beam()
+        {
+            var room = Room<BeamRoom>();
+            yield return Walk(TombGrid.ToWorld(new Cell(10, 3)));
+            yield return Face(TombGrid.ToWorld(new Cell(8, 1)) + Vector3.up);
+            yield return Shot("beam");
+            for (int i = 1; i <= 3; i++)
+            {
+                _game.Hint();
+                yield return new WaitForSeconds(1f);
+                yield return Shot($"hint-{i}");
+            }
+
+            var stands = new (Cell mirror, Vector3 place, int turns)[]
+            {
+                (new Cell(9, 1), new Vector3(36f, 0f, -6.2f), 3), (new Cell(9, 3), new Vector3(36f, 0f, -9.9f), 6), (new Cell(7, 3), new Vector3(30f, 0f, -11.3f), 5),
+                (new Cell(7, 2), new Vector3(30.1f, 0f, -8f), 2), (new Cell(10, 2), new Vector3(38.2f, 0f, -9.3f), 4)
+            };
+            yield return Follow(new[] { new Vector3(38f, 0f, -10.4f) });
+            foreach ((Cell cell, Vector3 place, int turns) in stands)
+            {
+                TurnMirror mirror = room.GetComponentsInChildren<TurnMirror>().First(m => m.Cell.Equals(cell));
+                yield return Follow(new[] { new Vector3(33f, 0f, -8.6f), place });
+                for (int i = 0; i < turns; i++) yield return Use(mirror, 1.2f);
+            }
+
+            yield return Follow(new[] { new Vector3(38f, 0f, -10.4f), TombGrid.ToWorld(new Cell(10, 3)) });
+            yield return Face(TombGrid.ToWorld(new Cell(8, 1)) + Vector3.up);
+            yield return Shot("beam-solved");
+            yield return Follow(new[] { TombGrid.ToWorld(new Cell(11, 3)), Front(room.Piece, 1.5f) });
+            yield return Take(room);
+        }
+
+        private IEnumerator Scale()
+        {
+            var room = Room<ScaleRoom>();
+            yield return Walk(TombGrid.ToWorld(new Cell(15, 2)));
+            yield return Face(room.transform.position + Vector3.up * 1.2f);
+            yield return Shot("scale");
+            ScaleWeight[] weights = room.GetComponentsInChildren<ScaleWeight>().OrderBy(w => w.Index).ToArray();
+            Vector3[] places = weights.Select(w => w.transform.position + Vector3.forward * 1.5f).ToArray();
+            foreach (int index in new[] { 0, 1 })
+            {
+                yield return Follow(new[] { places[index] });
+                yield return Use(weights[index], .1f);
+            }
+
+            yield return new WaitForSeconds(2f);
+            // The first weight is now on the scale, so it has to be taken back from there.
+            yield return Follow(new[] { room.transform.position + new Vector3(-1.8f, 0f, -1.9f) });
+            yield return Use(weights[0], .1f);
+            yield return Follow(new[] { places[3] });
+            yield return Use(weights[3], .1f);
+            yield return new WaitForSeconds(4f);
+            yield return Follow(new[] { TombGrid.ToWorld(new Cell(15, 2)) });
+            yield return Face(room.transform.position + Vector3.up * 1.2f);
+            yield return Shot("scale-solved");
+            yield return Follow(new[] { TombGrid.ToWorld(new Cell(15, 1)) + Vector3.back, Front(room.Piece, 1.5f) });
+            yield return Take(room);
+        }
+
+        private IEnumerator River()
+        {
+            var room = Room<PathRoom>();
+            yield return Walk(room.Entrance);
+            yield return Face(room.TilePosition(2, 3));
+            yield return Shot("path");
+            yield return Follow(new[] { new Vector3(room.TilePosition(0, 2).x, 0f, room.Entrance.z), room.TilePosition(0, 2) });
+            yield return new WaitForSeconds(2f);
+            Vector3 last = room.Entrance;
+            for (int row = 0; row < PathRoom.Rows; row++)
+            {
+                Vector3 tile = room.TilePosition(row, Array.IndexOf(PathPuzzle.Tiles[row], PathPuzzle.Order[row]));
+                yield return Follow(new[] { new Vector3(tile.x, 0f, last.z), tile });
+                last = tile;
+                if (row != 1) continue;
+                yield return Face(room.TilePosition(3, 2));
+                yield return Shot("path-half");
+            }
+
+            yield return Follow(new[] { Front(room.Piece, 1.5f) });
+            yield return Take(room);
+        }
+
+        private IEnumerator Barrels()
+        {
+            var room = Room<BarrelRoom>();
+            foreach (Guard guard in FindObjectsByType<Guard>().Where(g => g.Title == "the guardian"))
+            {
+                yield return Walk(Front(guard, 1.6f));
+                yield return new WaitForSeconds(5f);
+                yield return Use(guard, 1.1f);
+            }
+
+            yield return Shot("guardian");
+            _game.ToggleNotes();
+            yield return new WaitForSeconds(2.5f);
+            yield return Shot("notes");
+            _game.ToggleNotes();
+            yield return Walk(room.Entrance);
+            yield return Face(room.transform.position + Vector3.up * .5f);
+            yield return Shot("barrels");
+            foreach (Sign sign in new[] { Sign.Horizon, BarrelPuzzle.Answer })
+            {
+                Barrel barrel = room.GetComponentsInChildren<Barrel>().First(b => b.Sign == sign);
+                Vector3 place = barrel.transform.position, aisle = place + new Vector3(1.55f, 0f, 1.2f), top = new(aisle.x, 0f, room.Entrance.z);
+                yield return Follow(new[] { top, aisle, place + Vector3.forward * 1.2f });
+                yield return Use(barrel, .5f);
+                yield return Follow(new[] { aisle, top });
+            }
+
+            yield return Follow(new[] { Front(room.Piece, 1.5f) });
+            yield return Take(room);
+        }
+
+        private IEnumerator Seal()
+        {
+            var table = FindAnyObjectByType<SealTable>();
+            Vector3 middle = table.transform.position;
+            yield return Walk(TombGrid.ToWorld(new Cell(10, 7)));
+            yield return Follow(new[] { middle + Vector3.left * 2.2f });
+            yield return Use(table, .85f);
+            yield return new WaitForSeconds(1.5f);
+            yield return Face(middle + Vector3.up * .8f);
+            yield return Shot("seal-broken");
+            for (int slot = 1; slot < TombProgress.PieceCount && !table.Puzzle.IsWhole; slot++)
+            {
+                int wanted = (table.Puzzle[slot - 1] + 1) % TombProgress.PieceCount;
+                if (table.Puzzle[slot] == wanted) continue;
+                foreach (int target in new[] { slot, table.SlotOf(wanted) })
+                {
+                    SealWedge wedge = table.WedgeAt(target);
+                    Vector3 out_ = Quaternion.Euler(0f, target * 72f, 0f) * Vector3.forward;
+                    float from = Mathf.Atan2(_explorer.transform.position.x - middle.x, _explorer.transform.position.z - middle.z) * Mathf.Rad2Deg;
+                    float turn = Mathf.DeltaAngle(from, target * 72f);
+                    yield return Follow(Enumerable.Range(1, 6).Select(i => middle + Quaternion.Euler(0f, from + turn * i / 6f, 0f) * Vector3.forward * 2.35f));
+                    yield return Face(middle + out_ * .95f + Vector3.up * .92f);
+                    yield return null;
+                    if (_interactor.Target != wedge) Debug.LogWarning($"SHOT PROBLEM: looking at {_interactor.Target} instead of {wedge}");
+                    _interactor.UseTarget();
+                }
+
+                yield return new WaitForSeconds(1f);
+            }
+
+            yield return Face(middle + Vector3.up * .8f);
+            yield return Shot("seal-whole");
         }
 
         private IEnumerator Use(Interactable item, float height)
@@ -171,7 +312,7 @@ namespace Pharaoh.Game
                 while (true)
                 {
                     Vector3 to = Vector3.ProjectOnPlane(point - _explorer.transform.position, Vector3.up);
-                    if (to.magnitude < .3f) break;
+                    if (to.magnitude < .3f || _explorer.Frozen) break;
                     if (Time.time > limit)
                     {
                         Debug.LogWarning($"SHOT PROBLEM: stuck at {_explorer.transform.position} on the way to {point}");

@@ -16,7 +16,7 @@ import sculpts
 
 OUT = os.path.join(HERE, '..', 'Game', 'Assets', 'Pharaoh', 'Art', 'Models')
 COLORS = dict(basalt='#2a2a30', gold='#e0a93a', rose='#a3122a', leaf='#2f5a2c', glass='#cfe8f0', ebony='#2a1a14', stone='#b98d5c', bronze='#8a5a2c',
-              clay='#a5603a', wood='#6b4426', bone='#dccda8', cloth='#a58d66')
+              clay='#a5603a', wood='#6b4426', bone='#dccda8', cloth='#a58d66', crystal='#9fdcf0')
 TILE = dict(stone=2.0, basalt=2.0)  # metres covered by one repeat of the texture, others 1
 
 

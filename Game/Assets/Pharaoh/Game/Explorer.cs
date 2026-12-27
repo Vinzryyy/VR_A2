@@ -52,6 +52,14 @@ namespace Pharaoh.Game
             _pitch = Mathf.DeltaAngle(0f, to.x);
         }
 
+        public void Teleport(Vector3 position)
+        {
+            _body.enabled = false;
+            transform.position = position;
+            _body.enabled = true;
+            _velocity = Vector3.zero;
+        }
+
         private void Update()
         {
             if (Time.deltaTime <= 0f) return;

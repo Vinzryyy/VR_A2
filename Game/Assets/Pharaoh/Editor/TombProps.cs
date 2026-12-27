@@ -47,6 +47,88 @@ namespace Pharaoh.EditorTools
             return box;
         }
 
+        /// <summary>A stone block whose texture keeps its real size, unlike a stretched cube.</summary>
+        public Transform Block(string name, Transform parent, Vector3 middle, Vector3 size, string material = "stone")
+        {
+            Transform item = Group(name, parent, middle);
+            var points = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            foreach (Vector3 n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+            {
+                Vector3 u = n.y != 0f ? Vector3.right : Vector3.Cross(Vector3.up, n), w = Vector3.Cross(n, u);
+                int first = points.Count;
+                foreach ((float a, float b) in new[] { (-1f, -1f), (1f, -1f), (1f, 1f), (-1f, 1f) })
+                {
+                    Vector3 p = Vector3.Scale(n + u * a + w * b, size * .5f);
+                    points.Add(p);
+                    normals.Add(n);
+                    uv.Add(new Vector2(Vector3.Dot(p, u), Vector3.Dot(p, w)) / 2f);
+                }
+
+                triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            }
+
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(points);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            mesh = AssetKit.Save(mesh, $"Art/Meshes/block-{size.x * 100f:0}-{size.y * 100f:0}-{size.z * 100f:0}.asset");
+            item.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            item.gameObject.AddComponent<MeshRenderer>().sharedMaterial = _materials[material];
+            item.gameObject.AddComponent<BoxCollider>().size = size;
+            return item;
+        }
+
+        /// <summary>A cone of visible light that hangs down from <paramref name="top"/>.</summary>
+        public Renderer Shaft(Transform parent, Vector3 top, float length, float narrow, float wide)
+        {
+            const int around = 64;
+            var points = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            for (int i = 0; i <= around; i++)
+            {
+                float angle = i * 2f * Mathf.PI / around;
+                var out_ = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                foreach (int end in new[] { 0, 1 })
+                {
+                    points.Add(out_ * (end == 0 ? wide : narrow) + Vector3.down * (end == 0 ? length : 0f));
+                    normals.Add(out_);
+                    uv.Add(new Vector2(i / (float)around, end));
+                }
+
+                if (i < around) triangles.AddRange(new[] { i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 });
+            }
+
+            var mesh = new Mesh { name = "shaft" };
+            mesh.SetVertices(points);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            Transform item = Group("Light shaft", parent, top);
+            item.gameObject.AddComponent<MeshFilter>().sharedMesh = AssetKit.Save(mesh, "Art/Meshes/light-shaft.asset");
+            var renderer = item.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _materials["shaft"];
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return renderer;
+        }
+
+        /// <summary>A flat glowing quad that looks down, for the sky above a shaft.</summary>
+        public void Sky(Transform parent, Vector3 position, float size)
+        {
+            Transform item = Group("Sky", parent, position);
+            item.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            item.localScale = Vector3.one * size;
+            Effect(item, "sky");
+        }
+
         public Renderer Glow(string material, Transform parent, Vector3 position, float size)
         {
             Transform item = Group(material, parent, position);
@@ -77,14 +159,15 @@ namespace Pharaoh.EditorTools
         }
 
         /// <summary>A flame with its light and its haze. <paramref name="position"/> is where it burns.</summary>
-        public void Fire(Transform parent, Vector3 position, float size, bool azure, float intensity)
+        public void Fire(Transform parent, Vector3 position, float size, bool azure, float intensity, bool flickers = true, float range = 14f)
         {
             Transform flame = Group("Flame", parent, position + Vector3.up * (size * .44f));
             flame.localScale = new Vector3(size * .62f, size, 1f);
             Effect(flame, azure ? "azure" : "flame");
             Glow(azure ? "glow-azure" : "glow", parent, position + Vector3.up * (size * .3f), size * 4.6f);
             Color color = azure ? new Color(.22f, .78f, 1f) : new Color(1f, .70f, .42f);
-            Flames.Add(PointLight(parent, position + Vector3.up * (size * .55f), color, intensity, 14f));
+            Light light = PointLight(parent, position + Vector3.up * (size * .55f), color, intensity, range);
+            if (flickers) Flames.Add(light);
         }
 
         public void Torch(Transform parent, Vector3 foot, Vector3 normal, AudioClip crackle)
@@ -117,6 +200,7 @@ namespace Pharaoh.EditorTools
             item.gameObject.AddComponent<MeshFilter>().sharedMesh = SignMesh(sign);
             var renderer = item.gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = _materials["sign"];
+            item.gameObject.AddComponent<SignMark>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             return item;
         }
@@ -169,6 +253,54 @@ namespace Pharaoh.EditorTools
             fade.color = gradient;
             dust.GetComponent<ParticleSystemRenderer>().sharedMaterial = _materials["dust"];
             return dust;
+        }
+
+        /// <summary>One fifth of the round seal. Every wedge points to +z and shows its own part of the picture.</summary>
+        public static Mesh WedgeMesh(int piece, float radius, float thickness)
+        {
+            const int arc = 14;
+            const float gap = .012f;
+            float half = Mathf.PI / TombProgress.PieceCount, turn = piece * half * 2f;
+            var rim = new List<Vector2> { new(0f, gap / Mathf.Sin(half)) };
+            for (int i = 0; i <= arc; i++)
+            {
+                float a = Mathf.Lerp(-half + gap / radius, half - gap / radius, i / (float)arc);
+                rim.Add(new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * radius);
+            }
+
+            Vector2 Picture(Vector2 p)
+            {
+                var turned = new Vector2(p.x * Mathf.Cos(turn) + p.y * Mathf.Sin(turn), -p.x * Mathf.Sin(turn) + p.y * Mathf.Cos(turn));
+                return turned / (radius * 2f) * .985f + Vector2.one * .5f;
+            }
+
+            var points = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            foreach (Vector2 p in rim)
+            {
+                points.Add(new Vector3(p.x, thickness, p.y));
+                uv.Add(Picture(p));
+            }
+
+            for (int i = 1; i < rim.Count - 1; i++) triangles.AddRange(new[] { 0, i, i + 1 });
+            for (int i = 0; i < rim.Count; i++)
+            {
+                Vector2 a = rim[i], b = rim[(i + 1) % rim.Count];
+                int first = points.Count;
+                points.AddRange(new[] { new Vector3(a.x, thickness, a.y), new Vector3(b.x, thickness, b.y), new Vector3(b.x, 0f, b.y), new Vector3(a.x, 0f, a.y) });
+                uv.AddRange(new[] { Picture(a), Picture(b), Picture(b * .97f), Picture(a * .97f) });
+                triangles.AddRange(new[] { first, first + 2, first + 1, first, first + 3, first + 2 });
+            }
+
+            var mesh = new Mesh { name = $"wedge-{piece}" };
+            mesh.SetVertices(points);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return AssetKit.Save(mesh, $"Art/Meshes/wedge-{piece}.asset");
         }
 
         public Transform Ring(Transform parent, Vector3 position, float radius, float thickness)

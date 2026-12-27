@@ -304,7 +304,48 @@ def signs():
     save(f'{OUT}/signs.png', np.repeat(sheet[..., None], 3, -1))
 
 
-ALL = dict(signs=signs, wall=wall, floor=floor, relief=relief, ceiling=ceiling, stone=stone, basalt=basalt, gold=gold, bone=bone, wood=wood, cloth=cloth)
+def seal():
+    """The picture on the round seal: a winged scarab lifts the sun over the river. It crosses all five cuts."""
+    x, y = (U * 2 - 1) * 1.0, 1 - V * 2
+    r, a = np.hypot(x, y), np.arctan2(x, y)
+    height, paint, amount = np.full((N, N), .7, np.float32), np.zeros((N, N, 3), np.float32), np.zeros((N, N), np.float32)
+
+    def draw(d, code, depth=.25):
+        nonlocal height, paint, amount
+        inside = smooth(.006, -.006, d)
+        height = height - inside * depth * smooth(.0, -.03, d)
+        paint = np.where(inside[..., None] > .5, color(code), paint)
+        amount = np.maximum(amount * (1 - inside), inside)
+
+    draw(r - .93, '#17405c', .05)
+    for i in range(40):  # sun rays reach from the disc to the rim
+        t = i * np.pi / 20
+        if np.cos(t) > -.35:
+            draw(seg(x, y, np.sin(t) * .33, .36 + np.cos(t) * .33, np.sin(t) * 1.3, .36 + np.cos(t) * 1.3, .008), '#d9a43a', .1)
+    draw(r * 0 + np.maximum(y + .42, r - .93), '#1f6f8f', .1)
+    for k in range(5):
+        z = [(-1 + i * .1, -.50 - k * .095 + .030 * (-1) ** i) for i in range(21)]
+        draw(np.maximum(path(x, y, z, .013), r - .92), '#e7d7b0', .1)
+    for s in (-1, 1):
+        for row, (tone, low) in enumerate((('#b5532c', .0), ('#d9a43a', .10), ('#2f7d62', .20))):
+            for i in range(9):
+                t = (i + .5) / 9
+                ax, ay = .20 + t * .50, .10 + t * .20 - low * (.5 + t * .4)
+                draw(seg(s * x, y, ax, ay, ax + .05 + t * .10, ay - .13 - t * .05, .024), tone, .15)
+        draw(path(s * x, y, [(.16, .12), (.45, .27), (.80, .33)], .030), '#d9a43a', .15)
+    draw(glyph(7, x / .30, (y - .02) / .36) * .30, '#143b34', .3)
+    draw(np.hypot(x, y - .42) - .20, '#e9b53f', .3)
+    draw(np.abs(np.hypot(x, y - .42) - .20) - .012, '#7c2f26', .1)
+    draw(np.abs(r - .955) - .040, '#d9a43a', .2)
+    draw(np.maximum(np.abs(r - .955) - .026, .10 - np.abs(((a / (np.pi / 30)) % 1) - .5) * 1.0 + 0 * r) * .5, '#7c2f26', .1)
+    fade = smooth(-.5, .5, noise(122, 2, 2, 150) + .55)
+    crack = cracks(123, .012)
+    base = sandstone(U * 0 + .5, 124, '#c69c67', '#e3c390', '#8d6842')
+    c = base + (paint - base) * (amount * (.45 + .5 * fade))[..., None]
+    write('seal', mix(c, color('#2e2013'), crack * .8), height + noise(125, 2, 4, 300) * .03 - crack * .15, .30, depth=.03, size=2.8)
+
+
+ALL = dict(signs=signs, seal=seal, wall=wall, floor=floor, relief=relief, ceiling=ceiling, stone=stone, basalt=basalt, gold=gold, bone=bone, wood=wood, cloth=cloth)
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for name in sys.argv[1:] or ALL:
